@@ -1,0 +1,76 @@
+# Testplan Sarahs Fitness & Balance
+
+Automatisiert mit einer Browser-Simulation (Playwright, Chrome, iPhone-Größe 390 × 844, zusätzlich 320 × 640) und simulierter Uhr. Die Simulation spielt 14 Wochen ab Planstart (14.12.2026) Tag für Tag durch: Weihnachten, Krank-Woche, Urlaub, Prüfungsphase Februar.
+
+## Ablauf pro simuliertem Tag
+
+| Zeit | Aktion |
+|---|---|
+| 07:30 | Check-in (Schlaf, Energie, Stimmung, Körper, Schritte), manchmal „Leiste zwickt“; Frühstück (Do/Fr über den Prep-Knopf), Kaffee, Wasser |
+| 12:40 | Mittag (Prep-Gericht oder Mensa/Bowl), kleine Alltagsübung |
+| 18:30 | Studio über den Knopf auf „Heute“ (leicht oder normal, je nach Tag), alle Sätze eintragen, Abduktoren bewusst ohne Fortschritt; sonst ruhige Einheit mit Timer, Spaziergang im Urlaub, samstags Tanzen; manchmal „Heute nicht“ |
+| 19:30 | Abendessen, manchmal Genuss |
+| So 10:00 | Wochenplan: warm, kalt, Frühstück, 3 Abendessen → Einkaufsliste; Prep abhaken (So und Mi) |
+| So 08:00 | Wiegen mit Komma |
+| 21:15 | Tagebuch (Stimmung, Gefühle, Anlass, Text, gute Dinge), Tag abschließen, manchmal Atemübung und Entspannung |
+| Mo 09:00 | Wochenrückblick prüfen und bestätigen |
+
+Besondere Ereignisse: Woche 5 krank (Di–So), Urlaub 25.–31.1., Prüfungsphase Februar, Woche 9 mehrere schwere Tage (Stimmung 1, Energie 2).
+
+## Invarianten (bei jedem Ansichtswechsel geprüft)
+
+- Keine JavaScript-Fehler (pageerror, console.error)
+- Kein Text „undefined“, „NaN“, „[object“, „Infinity“, kein „Bereich konnte nicht geladen werden“
+- Keine leere Karte
+- Kein horizontales Überlaufen (auch bei 320 px Breite, auch im Trainings-Player)
+
+## Funktionsprüfungen
+
+| # | Prüfung | Erwartung |
+|---|---|---|
+| 1 | Einführung | 5 Seiten, schließt danach |
+| 2 | Zyklus einrichten | Tag 1 gesetzt, Zyklustag stimmt |
+| 3 | Leiste zwickt im Check-in | Hinweis bei Beinpresse, Goblet Squat, Step-ups |
+| 4 | Leichte Variante | ein Satz weniger je Übung |
+| 5 | Hip Thrust über 14 Wochen | Gewicht steigt (doppelte Progression) |
+| 6 | Abduktoren ohne Fortschritt | Plateau nach 3 Einheiten, Hinweis in der Übersicht (auch wenn leichte und normale Einheiten abwechseln) |
+| 7 | „Heute nicht“ | Tag wird Erholung, Einheit rutscht weiter |
+| 8 | Krank ≥ 5 Tage | nächste Einheit mit 90 % |
+| 9 | Urlaub | Plan pausiert |
+| 10 | Prüfungsphase | höchstens 2 Studio-Einheiten pro Woche, danach wieder 3 |
+| 11 | Wochenplan | Einkaufsliste mit ≥ 12 Posten |
+| 12 | Gewicht und Maße mit Komma | korrekt als Zahl gespeichert |
+| 13 | Wochenrückblick montags | erscheint, „gelesen“ blendet aus |
+| 14 | Schwerer Tagebuch-Eintrag | Angebot für Atmen/Erdung |
+| 15 | Mehrere schwere Tage | Hilfe-Hinweis (TelefonSeelsorge), Modus „locker“ |
+| 16 | Zyklusmuster | erscheint nach ≥ 10 Check-ins |
+| 17 | „Heute ist Tag 1“ | neuer Zyklus, Länge aus den Markierungen (21–40 Tage) |
+| 18 | Foto | wird in IndexedDB gespeichert und angezeigt |
+| 19 | Menge „1,5“ | Eintrag 1,5 × |
+| 20 | Eiweiß-Lücke ab 16 Uhr | Vorschläge erscheinen, „Eintragen“ trägt die Kombi ein |
+| 21 | App über Mitternacht offen | Essen landet am neuen Tag |
+| 22 | Farben | Akzent übernommen, dunkler Hintergrund wird aufgehellt, bleibt nach Neustart |
+| 23 | Kalorien ausblenden | keine kcal mehr in der Essensliste |
+| 24 | Sicherung | Export → Daten löschen → Import stellt alles wieder her; kaputter Text wird abgelehnt; Datei-Export gültig |
+| 25 | Technik-Animation | läuft im Übungsblatt |
+| 26 | Atemübung | Phasen laufen |
+| 27 | Meilensteine | mindestens 6 erreicht |
+
+## Manuell auf dem iPhone (nicht automatisierbar)
+
+- Zum Home-Bildschirm hinzufügen, offline öffnen
+- Update-Banner nach neuer Version, Daten bleiben erhalten
+- Pausentimer und Atemübung: Ton/Vibration (iOS spielt Töne nur bei aktivem Bildschirm)
+- Foto aus Kamera/Mediathek, Sicherung über das Teilen-Menü (iCloud Drive)
+
+## Ergebnis (14.12.2026, Version 2026-12-14.2)
+
+14 Wochen simuliert: 33 Studio-Einheiten (9 davon leicht), 8 ruhige Einheiten, 343 Essenseinträge, 98 Check-ins, 44 Tagebucheinträge.
+
+**109 Prüfungen bestanden, 0 fehlgeschlagen, 0 JavaScript-Fehler.**
+
+Durch die Tests gefunden und behoben:
+- Plateau wurde nie erkannt, wenn leichte (2 Sätze) und normale Einheiten (3 Sätze) abwechselten: Fortschritt wird jetzt je Satz verglichen.
+- Zu viele leichte Einheiten (ca. 60 %): Prüfungszeit und „ruhige Phase“ (mit Spirale ohne Blutung) machen das Training nicht mehr automatisch leicht, sondern „mittel“. Leicht bleibt es an sensiblen Tagen, bei wenig Energie oder Erkältung.
+- Eiweiß-Lücke erschien auch, wenn noch gar nichts eingetragen war.
+- Lange Zahlenzeilen konnten bei 320 px minimal überlaufen.

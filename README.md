@@ -1,0 +1,33 @@
+# Sarahs Fitness & Balance
+
+Persönliche Web-App fürs iPhone (PWA): Studio-Training mit Fokus auf Po, Beine, Rücken und Haltung, automatische Steigerung, ruhige Einheiten (Yoga, Pilates, Mobility), Essen ohne Diät (laktosefrei, ohne Zitrus) mit Meal Prep für den Uni-Rhythmus und Einkaufsliste, 90/10-Genuss-Budget, geschätzter Zyklus trotz Hormonspirale, Gefühle-Tagebuch, Atemübungen und kleine Alltagsübungen.
+
+Die Daten liegen nur auf dem iPhone (localStorage, Fotos in IndexedDB), nicht in diesem Repository. Sicherung über Profil → Sicherung.
+
+## Aufs iPhone
+
+1. In Safari `https://swoobii.github.io/fitness-mausi/` öffnen.
+2. Teilen → „Zum Home-Bildschirm“.
+
+## Bereiche
+
+- **Heute:** Check-in (Schlaf, Energie, Stimmung, Körper), Training oder Erholung, Meal Prep (So/Mi), Essen & Eiweiß, Abend-Moment (Tagebuch), Wiegetag. Dazu Zyklus-Tipp, Wasser, kleine Bewegung, Woche, Atempause.
+- **Training:** 3 Studio-Einheiten im Wechsel (Po & Beine, Rücken & Haltung, Ganzkörper & Po), Satz-Eingabe, Pausentimer, Technik-Animation, Plateau-Erkennung, leichte Variante; 5 ruhige Einheiten mit Timer; Tanzen, Spaziergänge, Kurse eintragen.
+- **Essen:** Antippen mit Eiweiß/kcal-Schätzung, Wochenplan mit Meal Prep (So warm für Di/Mi, Mi kalt + Frühstück für Do/Fr), Einkaufsliste, Rezepte, Eiweiß-Lücke am Abend, Genuss-Budget.
+- **Balance:** geschätzter Zyklus mit Tipps zu Bewegung, Essen und Miteinander, Muster aus den Check-ins, Gefühle-Tagebuch, Atem- und Entspannungsübungen, Alltagsübungen.
+- **Verlauf:** Überblick (Schlaf, Schritte, Wasser, Eiweiß, kcal, Energie, Stimmung), Gewicht (1× pro Woche), Maße, Fortschrittsfotos, Kraft, Wochen, Meilensteine.
+- **Profil** (oben rechts): Farben, Ziele, Trainingstage, Intensität, besondere Zeiten (Prüfungen, Urlaub), Krank-Pause, Festtage, Sicherung.
+
+Bewusst weggelassen: BMI, Serien, die reißen können, rote Warnungen.
+
+## Anpassen
+
+- `data.js`: Profil, Ziele, Übungen und Startgewichte, ruhige Einheiten, Rezepte und Lebensmittel, Zyklusphasen und Tipps, Prüfungs- und Urlaubszeiten, Festtage.
+- `app.js`: Logik. `anim.js`: Strichfiguren-Animationen.
+- Nach Änderungen `./bump.sh 2026-12-15.1` ausführen: setzt die neue Versionsnummer in `app.js`, `sw.js` und den Skript-URLs in `index.html`. So lädt das iPhone immer zueinander passende Dateien.
+
+## Tests
+
+`pip install playwright && playwright install chromium && python3 tests/sim.py` simuliert 14 Wochen Nutzung mit simulierter Uhr. Details in `TESTPLAN.md`.
+
+Alle Kalorien- und Eiweißwerte sind Schätzungen. Zyklus-Hinweise sind eine Schätzung aus Sarahs Einträgen und ersetzen keine ärztliche Beratung. Das Tagebuch ersetzt keine Therapie.
