@@ -63,6 +63,12 @@ Besondere Ereignisse: Woche 5 krank (Di–So), Urlaub 25.–31.1., Prüfungsphas
 - Pausentimer und Atemübung: Ton/Vibration (iOS spielt Töne nur bei aktivem Bildschirm)
 - Foto aus Kamera/Mediathek, Sicherung über das Teilen-Menü (iCloud Drive)
 
+## Ergebnis (15.12.2026, Version 2026-12-15.1, neues Layout)
+
+Layout aus `swoobii/fitness` übernommen (Schrift, Header mit Info-Pills, Tagesringe Bewegung/Eiweiß/Wasser, Essen mit großer Eiweißzahl, Kacheln und Mahlzeiten, Player mit Fokus auf die aktuelle Übung, Sheets mit ✕ und Wischen, Pausenleiste mit Ring). Farben bleiben Sarahs Pastelltöne, kein Dunkelmodus.
+
+14 Wochen simuliert: **305 Prüfungen bestanden, 0 fehlgeschlagen, 0 JavaScript-Fehler** (nach Anpassung der Farbprüfung an die neue Variable `--acc-s`). Neu geprüft: Der Player zeigt bei jeder Übung genau eine große aktuelle Übung.
+
 ## Ergebnis (14.12.2026, Version 2026-12-14.2)
 
 14 Wochen simuliert: 33 Studio-Einheiten (9 davon leicht), 8 ruhige Einheiten, 343 Essenseinträge, 98 Check-ins, 44 Tagebucheinträge.

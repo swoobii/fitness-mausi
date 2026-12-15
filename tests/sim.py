@@ -88,6 +88,9 @@ async def do_gym(pg, stuck='abduct', soft=None):
         if lp: ok(f"Leisten-Hinweis bei {lp[0]['id']}", 'Leiste' in lp[0]['note'], lp[0]['note'])
     if is_soft: ok('Leichte Variante: ein Satz weniger', all(len(e['sets']) == 2 for e in cur['ex']), [len(e['sets']) for e in cur['ex']])
     for i, e in enumerate(cur['ex']):
+        if await pg.locator(f'[data-sr="{i}|0"]').count() == 0:
+            await pg.click(f'#player [data-fx="{i}"]')
+        ok('Player zeigt die aktuelle Übung groß', await pg.locator('#player .plcur h1').count() == 1)
         for j, s in enumerate(e['sets']):
             if e['id'] == stuck: r = e['lo']
             elif random.random() < .85: r = e['hi']
@@ -298,12 +301,12 @@ async def main():
         # Farben
         await pg.goto(URL + '#profil'); await pg.wait_for_timeout(60)
         await pg.click('[data-col="accent|#a48be8"]'); await pg.click('[data-col="bgc|#fdf2ee"]')
-        ok('Akzentfarbe übernommen', (await pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--acc').trim()")) == '#a48be8')
+        ok('Akzentfarbe übernommen', (await pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--acc-s').trim()")) == '#a48be8')
         await pg.evaluate("document.querySelector('#cBg').value='#202020';document.querySelector('#cBg').dispatchEvent(new Event('input'))")
         lumi = await pg.evaluate("(()=>{const h=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().slice(1);const n=parseInt(h,16);return ((n>>16&255)+(n>>8&255)+(n&255))/3})()")
         ok('Dunkler Hintergrund wird aufgehellt', lumi > 180, lumi)
         await pg.reload(); await pg.wait_for_timeout(100)
-        ok('Farben bleiben nach Neustart', (await pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--acc').trim()")) == '#a48be8')
+        ok('Farben bleiben nach Neustart', (await pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--acc-s').trim()")) == '#a48be8')
         # Einstellungen: Kalorien aus
         await pg.uncheck('#sKcal'); await pg.click('#sSave'); await pg.goto(URL + '#essen'); await pg.wait_for_timeout(60)
         ok('Kalorien ausgeblendet', 'kcal' not in (await pg.inner_text('#fGrid')))

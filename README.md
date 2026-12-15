@@ -20,6 +20,10 @@ Die Daten liegen nur auf dem iPhone (localStorage, Fotos in IndexedDB), nicht in
 
 Bewusst weggelassen: BMI, Serien, die reißen können, rote Warnungen.
 
+## Layout
+
+Aufbau und Bedienung wie `swoobii/fitness` (Stand 15.12.2026), mit eigenen hellen Pastellfarben. Farbrollen: `--acc-s` Akzent (Buttons, Ringe), `--acc` dunklere Akzentfarbe für Text, `--lav` Eiweiß, `--sky` Wasser, `--hot` Genuss.
+
 ## Anpassen
 
 - `data.js`: Profil, Ziele, Übungen und Startgewichte, ruhige Einheiten, Rezepte und Lebensmittel, Zyklusphasen und Tipps, Prüfungs- und Urlaubszeiten, Festtage.
