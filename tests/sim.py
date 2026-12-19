@@ -18,6 +18,7 @@ START = dt.date(2026, 12, 14)
 DAYS = int(os.environ.get('SIMDAYS', 14 * 7))
 R = {'pass': [], 'fail': [], 'errors': []}
 LEISTE = set()
+REDUCED = []
 STAT = {'gym': 0, 'soft': 0, 'calm': 0, 'food': 0, 'journal': 0, 'checkin': 0}
 
 def ok(name, cond, info=''):
@@ -86,6 +87,7 @@ async def do_gym(pg, stuck='abduct', soft=None):
     if cur['date'] in LEISTE:
         lp = [e for e in cur['ex'] if e['id'] in ('legpress', 'goblet', 'stepup')]
         if lp: ok(f"Leisten-Hinweis bei {lp[0]['id']}", 'Leiste' in lp[0]['note'], lp[0]['note'])
+    if cur.get('reduced'): REDUCED.append(await S(pg, 'JSON.parse(JSON.stringify(S.prog))'))
     if is_soft: ok('Leichte Variante: ein Satz weniger', all(len(e['sets']) == 2 for e in cur['ex']), [len(e['sets']) for e in cur['ex']])
     for i, e in enumerate(cur['ex']):
         if await pg.locator(f'[data-sr="{i}|0"]').count() == 0:
@@ -101,7 +103,12 @@ async def do_gym(pg, stuck='abduct', soft=None):
             await pg.fill(f'[data-sr="{i}|{j}"]', str(r))
             await pg.click(f'[data-ok="{i}|{j}"]')
     await pg.click('[data-rest="0"]') if await pg.locator('#restBar:not(.hide) [data-rest="0"]').count() else None
+    if REDUCED and len(REDUCED) == 1 and cur.get('reduced'):
+        pass
     await pg.click('#plDone'); await pg.wait_for_timeout(80)
+    if cur.get('reduced'):
+        after = await S(pg, 'S.prog')
+        ok('Nach Krankheit (90 %): kein Plateau-Zähler, keine Steigerung', all(after[k]['st'] == REDUCED[-1][k]['st'] and after[k]['w'] >= REDUCED[-1][k]['w'] for k in REDUCED[-1] if k in after), [(k, REDUCED[-1][k]['st'], after[k]['st']) for k in REDUCED[-1] if k in after and after[k]['st'] != REDUCED[-1][k]['st']])
     await close_sheet(pg)
     STAT['soft' if is_soft else 'gym'] += 1
     return True
@@ -339,6 +346,57 @@ async def main():
         await pg.locator('#breathCard [data-breath="seufzer"]').click(); await pg.click('#brGo'); await pg.wait_for_timeout(700)
         ok('Atemübung zeigt Phase', 'atmen' in (await pg.inner_text('#brL')).lower())
         await close_sheet(pg)
+        # ---- Neu aus swoobii/fitness (19.12.) ----
+        nd = last + dt.timedelta(days=3)
+        while (await S(pg, f"F.planFor('{nd.isoformat()}').kind")) != 'gym': nd += dt.timedelta(days=1)
+        await set_now(pg, nd, 18, 0)
+        k0 = await S(pg, f"F.kcalInfo('{nd.isoformat()}').total"); w0 = await S(pg, f"F.waterGoal('{nd.isoformat()}')")
+        ok('Trainings-kcal noch nicht gezählt (nur Vorschau)', k0 == await S(pg, 'S.set.kcalRest') and 'sobald es gespeichert ist' in await pg.inner_text('#steps'), k0)
+        ok('Wasser +0,5 l noch nicht vor dem Training', w0 == await S(pg, 'S.set.water'), w0)
+        await pg.click('#steps [data-start]'); await pg.wait_for_timeout(100)
+        await pg.click('[data-ok="0|0"]'); await pg.click('#plMin'); await pg.goto(URL + '#essen'); await pg.wait_for_timeout(100)
+        ok('Schwebender Knopf „Training läuft“ auf anderem Tab', await pg.locator('#curPill:not(.hide)').count() == 1 and 'Training läuft' in await pg.inner_text('#curPill'))
+        await pg.click('#curPill'); await pg.wait_for_timeout(100)
+        ok('Knopf öffnet den Player wieder', await pg.locator('#player:not(.hide) .plcur').count() == 1)
+        await pg.click('#plDone'); await pg.wait_for_timeout(100); await close_sheet(pg)
+        k1 = await S(pg, f"F.kcalInfo('{nd.isoformat()}').total"); w1 = await S(pg, f"F.waterGoal('{nd.isoformat()}')")
+        ok('Nach dem Speichern: Trainings-kcal nach Dauer (150–350)', 150 <= k1 - k0 <= 350, k1 - k0)
+        ok('Nach dem Speichern: Wasser +0,5 l', w1 == w0 + 500, (w0, w1))
+        ok('Kein Knopf mehr nach dem Speichern', await pg.locator('#curPill.hide').count() == 1)
+        # Darm-Plus
+        await set_now(pg, nd, 19, 0, 'essen')
+        await add_food(pg, 'kefir'); await add_food(pg, 'r_oats'); await add_food(pg, 'r_teriyaki')
+        g = await S(pg, f"(()=>{{const r={{}};const t=document.querySelector('#gutCard').innerText;return t}})()")
+        ok('Darm-Plus erkennt Fermentiert, Ballaststoffe, Bunt (aus Rezept-Zutaten)', '3/3' in g, g[:120])
+        # Baukasten
+        await pg.click('#fBuild'); await pg.fill('#bdSearch', 'lachs'); await pg.wait_for_timeout(50)
+        await pg.locator('#sheetHost [data-bk]:not(.hide)').first.click()
+        await pg.fill('#bdSearch', 'brokkoli'); await pg.locator('#sheetHost [data-bk]:not(.hide)', has_text='Brokkoli').first.click()
+        await pg.locator('#sheetHost [data-bdstep$="|1"]').first.click()
+        n0 = await S(pg, f"S.food['{nd.isoformat()}'].length"); await pg.click('#bdGo'); await pg.wait_for_timeout(80)
+        bk = await S(pg, f"S.food['{nd.isoformat()}'].slice(-1)[0]")
+        ok('Baukasten trägt ein (mit Zutaten)', await S(pg, f"S.food['{nd.isoformat()}'].length") == n0 + 1 and len(bk.get('parts', [])) == 2 and bk['p'] > 20, bk)
+        ok('Baukasten ohne Laktose und Zitrus', await S(pg, "FIT.BUILDER.flatMap(g=>g.items).filter(i=>/zitron|limett|orange|mandarin|grapefruit|vollmilch|kuhmilch|sahne\\b|\\bskyr|naturjoghurt|feta|mozzarella \\(|mascarpone|ricotta/i.test(i[0])&&!/laktosefrei|pflanzlich/i.test(i[0])).length") == 0)
+        # Koffein spät
+        await add_food(pg, 'matcha')
+        await pg.goto(URL + '#balance'); await pg.wait_for_timeout(80)
+        ok('Schlaf: Hinweis auf spätes Koffein', 'Koffein' in await pg.inner_text('#sleepCard') and 'nach 14 Uhr' in await pg.inner_text('#sleepCard'))
+        ok('Werkzeuge & Satz für heute', 'Satz für heute' in await pg.inner_text('#toolsCard'))
+        # Welle reiten (Heißhunger)
+        await pg.click('#waveCard [data-wave="hunger"]'); await pg.click('#wvU [data-v="8"]'); await pg.click('#wvGo'); await pg.wait_for_timeout(1200)
+        ok('Welle: Timer und Satz laufen', len(await pg.inner_text('#wvMsg')) > 10)
+        await pg.click('#wvU2 [data-v="5"]'); await pg.wait_for_timeout(1100); await pg.click('#wvU2 [data-v="2"]')
+        ok('Welle: Kurve gezeichnet', await pg.locator('#wvCv svg polyline').count() == 1)
+        await pg.click('#wvDone'); await pg.click('#wvA [data-k="protein"]'); await pg.click('#wvL [data-k="2"]'); await pg.click('#wvSave'); await pg.wait_for_timeout(80)
+        wv = await S(pg, 'S.wv.slice(-1)[0]')
+        ok('Welle gespeichert (8 → 2, danach, Lernsatz)', wv['u0'] == 8 and wv['cv'][-1][1] == 2 and wv['after'] == 'protein' and wv['lrn'], wv)
+        ok('Wellen-Übersicht zeigt den Verlauf', '8 → 2' in await pg.inner_text('#waveCard'))
+        # Figuren mit Körper und Kleidung
+        await pg.goto(URL + '#training'); await pg.wait_for_timeout(60)
+        await pg.locator('details.sess').first.evaluate('e=>e.open=true'); await pg.locator('[data-techsheet]').first.click(); await pg.wait_for_timeout(400)
+        ok('Figur mit Kleidung (Shirt, Haut, Shorts)', await pg.evaluate("['.fs','.fk','.fp'].every(c=>document.querySelector('#sheetHost svg[data-anim] '+c))"))
+        await close_sheet(pg)
+        await all_tabs(pg, 'neu-19.12')
         # Kleine Bildschirme
         await pg.set_viewport_size({'width': 320, 'height': 640})
         await all_tabs(pg, '320px')

@@ -1,4 +1,4 @@
-/* Technik-Animationen: einfache Strichfiguren, selbst gezeichnet.
+/* Technik-Animationen: selbst gezeichnete Figuren (Glieder mit Kleidung), aus Gelenkwinkeln berechnet.
    Winkel absolut in Grad: 0 = nach oben, 90 = nach rechts (Blickrichtung), 180 = nach unten, -90 = nach links.
    Jede Bewegung hat zwei Stellungen (A = Start, B = Endpunkt); die Figur pendelt mit Tempo 1 s hin, 2 s zurück. */
 (() => {
@@ -27,13 +27,22 @@ function front(P) {
   const shL = [cx - w, top], shR = [cx + w, top];
   const arm = (s, dir) => { const a = P.arm[0] * dir, el = step(s, 180 - a, L.ua); return [el, step(el, 180 - (P.arm[0] + P.arm[1]) * dir, L.fa)]; };
   const [elL, haL] = arm(shL, -1), [elR, haR] = arm(shR, 1);
-  const hip = [cx, top + L.torso];
-  return { front: 1, shL, shR, elL, haL, elR, haR, hip, head: [cx, top - L.neck - L.head], knL: [cx - 7 - (P.sp || 0), hip[1] + L.th - (P.sp || 0) * .3], ftL: [cx - 8 - (P.sp || 0) * 1.6, hip[1] + L.th + L.sh - (P.sp || 0) * .8], knR: [cx + 7 + (P.sp || 0), hip[1] + L.th - (P.sp || 0) * .3], ftR: [cx + 8 + (P.sp || 0) * 1.6, hip[1] + L.th + L.sh - (P.sp || 0) * .8] };
+  const hip = [cx, top + L.torso], sp = P.sp || 0, lift = P.lift || 0;
+  return { front: 1, shL, shR, elL, haL, elR, haR, hip, head: [cx, top - L.neck - L.head], knL: [cx - 7 - sp * .5, hip[1] + L.th - lift * .3], ftL: [cx - 8 - sp, hip[1] + L.th + L.sh - lift * .6], knR: [cx + 7 + sp * .5, hip[1] + L.th - lift * .3], ftR: [cx + 8 + sp, hip[1] + L.th + L.sh - lift * .6] };
 }
 const lerp = (a, b, t) => a + (b - a) * t;
 const lerpP = (A, B, t) => { const o = {}; for (const k in A) o[k] = typeof A[k] === 'number' ? lerp(A[k], B[k] ?? A[k], t) : Array.isArray(A[k]) ? A[k].map((v, i) => typeof v === 'number' ? lerp(v, (B[k] || A[k])[i], t) : v) : A[k]; return o; };
 
-const ln = (p, q, w = 4, o = 1) => `<line x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}" stroke-width="${w}" opacity="${o}"/>`;
+const ln = (p, q, w = 4, o = 1, c = '') => `<line x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}" stroke-width="${w}"${o < 1 ? ` opacity="${o}"` : ''}${c ? ` class="${c}"` : ''}/>`;
+/* Körper statt Strichen: Segmente als runde Glieder mit Kleidung (Shirt, Shorts, Haut, Schuhe), abgewandte Seite abgedunkelt */
+const W = { ua: 7.5, fa: 6.5, th: 11, sh: 8.5, ft: 5.5, torso: 15, neck: 5 };
+const lerp2 = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+function limbArm(sh, el, ha, far) { const c = far ? ' far' : ''; return ln(sh, el, W.ua, 1, 'fs' + c) + ln(el, ha, W.fa, 1, 'fk' + c) + `<circle cx="${ha[0].toFixed(1)}" cy="${ha[1].toFixed(1)}" r="3.6" class="fkf${c}"/>`; }
+function limbLeg(hip, kn, an, ft, far) { const c = far ? ' far' : ''; const mid = lerp2(kn, an, 0.18); return ln(hip, kn, W.th, 1, 'fp' + c) + ln(kn, mid, W.sh, 1, 'fp' + c) + ln(mid, an, W.sh - 1, 1, 'fk' + c) + (ft ? ln(an, ft, W.ft, 1, 'fo' + c) : ''); }
+function headSide(sh, hd, dir) {
+  const nk = lerp2(sh, hd, 0.45), r = L.head + 1.2, bx = hd[0] - dir * 1.6, by = hd[1] - 1.4;
+  return ln(sh, nk, W.neck, 1, 'fk') + `<circle cx="${hd[0].toFixed(1)}" cy="${hd[1].toFixed(1)}" r="${r}" class="fkf"/><path d="M${(hd[0] - r * 0.95).toFixed(1)},${(hd[1] + 0.5).toFixed(1)} A${r},${r} 0 0 1 ${(hd[0] + r * 0.95).toFixed(1)},${(hd[1] - 0.5).toFixed(1)} Q${hd[0].toFixed(1)},${(hd[1] - r * 0.35).toFixed(1)} ${(hd[0] - r * 0.95).toFixed(1)},${(hd[1] + 0.5).toFixed(1)}Z" class="fh" transform="rotate(${(Math.atan2(hd[1] - sh[1], hd[0] - sh[0]) * 180 / Math.PI + 90 - dir * 12).toFixed(1)} ${hd[0].toFixed(1)} ${hd[1].toFixed(1)})"/><circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="0" />`;
+}
 const bench = (x1, y1, x2, y2) => `<g class="pr">${ln([x1, y1], [x2, y2], 5)}${ln([x1 + 6, y1 + 2], [x1 + 6, 110], 2)}${ln([x2 - 6, y2 + 2], [x2 - 6, 110], 2)}</g>`;
 const PROPS = {
   hipw: p => `<circle class="wt" cx="${p.hip[0]}" cy="${p.hip[1] - 6}" r="7"/>`,
@@ -60,6 +69,7 @@ const PAT = {
   latpull: { A: { hip: [76, 86], t: -12, a: [8, 6], l: [88, 178] }, B: { hip: [76, 86], t: -16, a: [160, 8], l: [88, 178] }, bg: p => `${cable(p.ha[0], 4)(p)}<g class="pr">${ln([60, 88], [96, 88], 4)}${ln([96, 70], [106, 70], 4)}</g>`, hold: 'bar' },
   pullup: { A: { t: 0, a: [4, 2], l: [184, 176], anchor: ['ha', 82, 14] }, B: { t: -6, a: [158, 14], l: [150, 196], anchor: ['ha', 82, 14] }, bg: () => `<g class="pr">${ln([50, 12], [120, 12], 3)}</g>` },
   hang: { A: { t: 0, a: [3, 2], l: [182, 178], anchor: ['ha', 82, 14] }, B: { t: 2, a: [4, 2], l: [180, 180], anchor: ['ha', 82, 14] }, bg: () => `<g class="pr">${ln([50, 12], [120, 12], 3)}</g>` },
+  benchdip: { A: { t: 2, a: [202, 190], l: [118, 182, 90], anchor: ['ha', 60, 70] }, B: { t: 10, a: [272, 184], l: [98, 170, 90], anchor: ['ha', 60, 70] }, bg: () => bench(22, 72, 62, 72) + `<g class="pr">${ln([24, 72], [24, 42], 4)}</g>` },
   dips: { A: { t: 8, a: [182, 180], l: [176, 205], anchor: ['ha', 84, 62] }, B: { t: 24, a: [-88, 172], l: [160, 220], anchor: ['ha', 84, 62] }, bg: () => `<g class="pr">${ln([60, 64], [110, 64], 4)}${ln([104, 64], [104, 110], 2)}</g>` },
   row: { A: { hip: [58, 92], t: 8, a: [92, 92], l: [80, 100] }, B: { hip: [58, 92], t: -4, a: [-158, 90], l: [80, 100] }, bg: p => `${cable(146, 84)(p)}<g class="pr">${ln([40, 96], [78, 96], 4)}${ln([100, 90], [104, 110], 3)}</g>` },
   facepull: { A: { hip: [64, 66], t: -2, a: [78, 80], l: [178, 182] }, B: { hip: [64, 66], t: -6, a: [-80, 30], l: [178, 182] }, bg: p => cable(150, 26)(p) },
@@ -79,17 +89,23 @@ const PAT = {
   legcurl: { A: { hip: [70, 82], t: -12, a: [170, 120], l: [90, 92, 0] }, B: { hip: [70, 82], t: -12, a: [170, 120], l: [90, 196, 100] }, bg: () => `<g class="pr">${ln([54, 86], [96, 86], 4)}${ln([58, 86], [54, 48], 4)}</g>` },
   legext: { A: { hip: [70, 82], t: -12, a: [170, 120], l: [90, 172] }, B: { hip: [70, 82], t: -12, a: [170, 120], l: [90, 92, 0] }, bg: () => `<g class="pr">${ln([54, 86], [96, 86], 4)}${ln([58, 86], [54, 48], 4)}</g>` },
   calf: { A: { t: 0, a: [160, 20], l: [180, 180, 100], anchor: ['ft', 92, 102] }, B: { t: 0, a: [160, 20], l: [180, 180, 135], anchor: ['ft', 92, 102] }, bg: () => `<g class="pr">${ln([80, 104], [112, 104], 4)}</g>` },
+  burpee: { tall: 1, A: { t: 0, a: [2, 0], l: [180, 180], anchor: ['ft', 66, 108] }, B: { t: 78, a: [180, 180], l: [258, 260, 180], anchor: ['ft', 40, 108] } },
+  jack: { front: 1, A: { arm: [10, 6], sp: 0, top: 40 }, B: { arm: [160, 12], sp: 16, top: 40 } },
+  climber: { A: { t: 76, a: [180, 180], l: [258, 260, 180], l2: [258, 260, 180], anchor: ['ha', 108, 108] }, B: { t: 76, a: [180, 180], l: [125, 220, 180], l2: [258, 260, 180], anchor: ['ha', 108, 108] } },
+  squatjump: { tall: 1, A: { t: 30, a: [150, 160], l: [96, 206], anchor: ['ft', 92, 108] }, B: { t: 0, a: [-4, -2], l: [180, 180, 150], anchor: ['ft', 92, 98] } },
+  airsquat: { A: { t: 2, a: [178, 178], l: [180, 180], anchor: ['ft', 92, 108] }, B: { t: 30, a: [88, 90], l: [96, 206], anchor: ['ft', 92, 108] } },
+  plank: { A: { t: 84, a: [180, 90], l: [264, 266, 180], anchor: ['el', 104, 108] }, B: { t: 86, a: [180, 90], l: [266, 268, 180], anchor: ['el', 104, 108] } },
+  thruster: { tall: 1, A: { t: 30, a: [160, 26], l: [96, 206], anchor: ['ft', 92, 108] }, B: { t: 0, a: [4, 2], l: [180, 180], anchor: ['ft', 92, 108] }, hold: 'kb' },
   wallsit: { A: { t: 0, a: [180, 180], l: [90, 180], anchor: ['ft', 92, 108] }, B: { t: 0, a: [180, 180], l: [92, 181], anchor: ['ft', 92, 108] }, bg: () => `<g class="pr">${ln([58, 20], [58, 110], 4)}</g>` },
   hipthrust: { A: { t: -54, a: [150, 120], l: [60, 170], anchor: ['ft', 122, 108] }, B: { t: -76, a: [150, 120], l: [90, 180], anchor: ['ft', 122, 108] }, bg: () => bench(24, 86, 66, 86), hold: 'hipw' },
   bridge: { A: { t: -93, a: [95, 92], l: [55, 165], anchor: ['ft', 124, 108] }, B: { t: -108, a: [100, 92], l: [80, 175], anchor: ['ft', 124, 108] } },
   legpress: { A: { hip: [62, 84], t: -62, a: [160, 100], l: [15, 120, 135] }, B: { hip: [62, 84], t: -62, a: [160, 100], l: [52, 56, 140] }, bg: p => `<g class="pr">${ln([p.an[0] - 12, p.an[1] - 12], [p.an[0] + 14, p.an[1] + 14], 5)}${ln([40, 92], [70, 92], 4)}${ln([40, 92], [30, 60], 4)}</g>` },
-  abduct: { front: 1, A: { arm: [20, 10], sp: 0 }, B: { arm: [20, 10], sp: 12 } },
+  abduct: { front: 1, A: { arm: [20, 10], sp: 0 }, B: { arm: [20, 10], sp: 18 } },
   kickback: { A: { hip: [78, 64], t: 18, a: [120, 100], l: [178, 182], l2: [182, 180] }, B: { hip: [78, 64], t: 24, a: [120, 100], l: [232, 222], l2: [182, 180] }, bg: p => `<g class="pr">${ln([12, 106], p.an, 1.5)}<circle cx="12" cy="106" r="3"/>${ln([120, 20], [120, 110], 3)}</g>` },
   hyper: { A: { hip: [86, 60], t: 165, a: [130, 40], l: [-135, -135, -45] }, B: { hip: [86, 60], t: 45, a: [20, -60], l: [-135, -135, -45] }, bg: () => `<g class="pr">${ln([80, 66], [94, 52], 6)}${ln([62, 92], [60, 110], 3)}${ln([86, 66], [86, 110], 3)}</g>` },
   deadbug: { A: { hip: [100, 102], t: -90, a: [0, 0], a2: [0, 0], l: [0, 90], l2: [0, 90] }, B: { hip: [100, 102], t: -90, a: [-80, -84], a2: [0, 0], l: [78, 84, 0], l2: [0, 90] } },
   birddog: { A: { hip: [104, 78], t: -90, a: [180, 180], a2: [180, 180], l: [180, 90, 180], l2: [180, 90, 180] }, B: { hip: [104, 78], t: -90, a: [270, 270], a2: [180, 180], l: [92, 90, 90], l2: [180, 90, 180] } },
   catcow: { A: { hip: [104, 78], t: -82, h: -25, a: [180, 180], l: [180, 90, 180] }, B: { hip: [104, 78], t: -100, h: 40, a: [180, 180], l: [180, 90, 180] } },
-  plank: { A: { hip: [92, 94], t: -84, a: [180, 270], l: [97, 97, 180] }, B: { hip: [92, 93], t: -86, a: [180, 270], l: [96, 96, 180] } },
   stepup: { A: { t: 6, a: [180, 180], l: [125, 175], l2: [182, 180], anchor: ['ft', 104, 98] }, B: { t: 2, a: [180, 180], l: [180, 180], l2: [150, 185], anchor: ['ft', 104, 98] }, bg: () => `<g class="pr"><rect x="92" y="98" width="40" height="12" rx="3" fill="none" stroke-width="3"/></g>` },
   chestpress: { A: { hip: [66, 84], t: -6, a: [200, 80], l: [90, 180] }, B: { hip: [66, 84], t: -6, a: [92, 90], l: [90, 180] }, bg: () => `<g class="pr">${ln([50, 86], [86, 86], 4)}${ln([52, 86], [50, 44], 4)}</g>`, hold: 'grip' },
   pallof: { A: { hip: [72, 66], t: 0, a: [170, 40], l: [178, 182] }, B: { hip: [72, 66], t: 0, a: [92, 90], l: [178, 182] }, bg: p => cable(14, 40)(p), hold: 'grip' }
@@ -102,15 +118,23 @@ function draw(svg, key, t) {
   let p, body;
   if (pat.front) {
     p = front(P);
-    body = ln(p.shL, p.shR, 4) + ln([p.shL[0] + 4, p.shL[1]], p.hip, 4) + ln([p.shR[0] - 4, p.shR[1]], p.hip, 4) + ln(p.shL, p.elL) + ln(p.elL, p.haL) + ln(p.shR, p.elR) + ln(p.elR, p.haR) + ln(p.hip, p.knL) + ln(p.knL, p.ftL) + ln(p.hip, p.knR) + ln(p.knR, p.ftR) + `<circle cx="${p.head[0]}" cy="${p.head[1]}" r="${L.head}" class="hd"/>`;
+    const nk = [p.hip[0], (p.shL[1] + p.head[1]) / 2 + 3];
+    body = limbArm(p.shL, p.elL, p.haL) + limbArm(p.shR, p.elR, p.haR)
+      + limbLeg([p.hip[0] - 5, p.hip[1]], p.knL, p.ftL, null) + limbLeg([p.hip[0] + 5, p.hip[1]], p.knR, p.ftR, null)
+      + `<path d="M${p.shL[0] - 2},${p.shL[1] - 2} L${p.shR[0] + 2},${p.shR[1] - 2} L${p.hip[0] + 9},${p.hip[1]} L${p.hip[0] - 9},${p.hip[1]} Z" class="fsf" stroke-linejoin="round" stroke-width="6"/>`
+      + `<path d="M${p.hip[0] - 10},${p.hip[1] - 2} L${p.hip[0] + 10},${p.hip[1] - 2} L${p.hip[0] + 11},${p.hip[1] + 7} L${p.hip[0] - 11},${p.hip[1] + 7} Z" class="fpf" stroke-linejoin="round" stroke-width="3"/>`
+      + ln(nk, [p.head[0], p.head[1] + 4], W.neck, 1, 'fk')
+      + `<circle cx="${p.head[0]}" cy="${p.head[1]}" r="${L.head + 1.2}" class="fkf"/><path d="M${p.head[0] - L.head - 1.2},${p.head[1]} A${L.head + 1.2},${L.head + 1.2} 0 0 1 ${p.head[0] + L.head + 1.2},${p.head[1]} Q${p.head[0]},${p.head[1] - 4} ${p.head[0] - L.head - 1.2},${p.head[1]}Z" class="fh"/>`;
   } else {
     p = side(P);
-    const far = 0.38;
-    body = ln(p.sh, p.el2, 4, far) + ln(p.el2, p.ha2, 4, far) + ln(p.hip, p.kn2, 4, far) + ln(p.kn2, p.an2, 4, far) + ln(p.an2, p.ft2, 3, far)
-      + ln(p.hip, p.sh, 5) + ln(p.hip, p.kn) + ln(p.kn, p.an) + ln(p.an, p.ft, 3) + ln(p.sh, p.el) + ln(p.el, p.ha)
-      + `<circle cx="${p.head[0].toFixed(1)}" cy="${p.head[1].toFixed(1)}" r="${L.head}" class="hd"/>`;
+    const dir = (pat.face || 1);
+    const torsoMid = lerp2(p.hip, p.sh, 0.5);
+    body = limbArm(p.sh, p.el2, p.ha2, 1) + limbLeg(p.hip, p.kn2, p.an2, p.ft2, 1)
+      + ln(p.hip, p.sh, W.torso, 1, 'fs') + ln(p.hip, lerp2(p.hip, p.sh, 0.22), W.torso + 1, 1, 'fp') + ln(torsoMid, p.sh, W.torso - 1, 1, 'fs')
+      + limbLeg(p.hip, p.kn, p.an, p.ft) + headSide(p.sh, p.head, dir) + limbArm(p.sh, p.el, p.ha);
   }
-  svg.innerHTML = `<line x1="0" y1="110" x2="160" y2="110" class="gr"/>${pat.bg ? pat.bg(p) : ''}<g class="bd">${body}</g>${pat.hold && PROPS[pat.hold] ? PROPS[pat.hold](p) : ''}`;
+  svg.setAttribute('viewBox', pat.tall ? '-10 -18 180 134' : '0 0 160 116');
+  svg.innerHTML = `<line x1="-10" y1="110" x2="170" y2="110" class="gr"/>${pat.bg ? pat.bg(p) : ''}<g class="bd">${body}</g>${pat.hold && PROPS[pat.hold] ? PROPS[pat.hold](p) : ''}`;
 }
 const ease = x => x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
 function play(svg, key, lbl) {

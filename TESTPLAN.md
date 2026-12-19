@@ -63,6 +63,14 @@ Besondere Ereignisse: Woche 5 krank (Di–So), Urlaub 25.–31.1., Prüfungsphas
 - Pausentimer und Atemübung: Ton/Vibration (iOS spielt Töne nur bei aktivem Bildschirm)
 - Foto aus Kamera/Mediathek, Sicherung über das Teilen-Menü (iCloud Drive)
 
+## Ergebnis (19.12.2026, Version 2026-12-19.1)
+
+Übernommen aus `swoobii/fitness` (Stand 19.12.): Trainings-kcal und Wasser +0,5 l zählen erst nach gespeichertem Training (vorher Vorschau), Studio-kcal nach Dauer, kein Plateau-Zähler nach Krankheit (90 %-Einheit), „Tage im Rahmen“ im Wochenrückblick, schwebender Knopf „Training läuft“ auf jedem Tab statt doppeltem Hinweis, Figuren mit Körper und Kleidung, Darm-Plus (automatisch, laktosefrei), Baukasten (541 Zutaten, laktosefrei, ohne Zitrus), Welle reiten (Gefühl, Heißhunger, Prüfungsstress), Werkzeuge, Wissen, Sätze, Hilfe, Schlaf mit Abendroutine und Koffein-Hinweis, Gefühle über 4 Wochen.
+
+Neue Prüfungen: kcal/Wasser vor und nach dem Speichern, schwebender Knopf auf anderem Tab und Rückkehr in den Player, Darm-Plus 3/3 aus Rezept-Zutaten, Baukasten-Eintrag mit Zutaten, Baukasten ohne Laktose/Zitrus, spätes Koffein, Welle (Timer, Kurve, Speichern 8 → 2), Figur mit Kleidung, nach Krankheit kein Plateau-Zähler.
+
+14 Wochen simuliert: **325 Prüfungen bestanden, 0 fehlgeschlagen, 0 JavaScript-Fehler.**
+
 ## Ergebnis (15.12.2026, Version 2026-12-15.1, neues Layout)
 
 Layout aus `swoobii/fitness` übernommen (Schrift, Header mit Info-Pills, Tagesringe Bewegung/Eiweiß/Wasser, Essen mit großer Eiweißzahl, Kacheln und Mahlzeiten, Player mit Fokus auf die aktuelle Übung, Sheets mit ✕ und Wischen, Pausenleiste mit Ring). Farben bleiben Sarahs Pastelltöne, kein Dunkelmodus.
