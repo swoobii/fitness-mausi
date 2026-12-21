@@ -63,6 +63,27 @@ Besondere Ereignisse: Woche 5 krank (Di–So), Urlaub 25.–31.1., Prüfungsphas
 - Pausentimer und Atemübung: Ton/Vibration (iOS spielt Töne nur bei aktivem Bildschirm)
 - Foto aus Kamera/Mediathek, Sicherung über das Teilen-Menü (iCloud Drive)
 
+## Zyklus 2.0 (22.12.2026, Version 2026-12-22.1)
+
+Eigener Test `tests/zyklus.py` mit erzeugten Zyklen (ca. 1 Minute):
+
+| # | Prüfung | Erwartung |
+|---|---|---|
+| 1 | Einrichtung ohne Daten | drei Einstiege (Schmierblutung, sensible Tage, heute), Datum passend vorgeschlagen |
+| 2 | Drei markierte Zyklen (29, 29, 27 Tage) | Länge 28, Spanne 27–29 |
+| 3 | Sensible Tage vor jedem Neustart | persönlich gelernt (5 Tage), Phase „Sensible Tage“ beginnt 5 Tage vor dem nächsten Neustart |
+| 4 | Ausblick | Phasen in richtiger Reihenfolge mit Datum |
+| 5 | Temperatur steigt ab Tag 15 | Eisprung Tag 14 (3-über-6-Regel), Zykluslänge 14 + 13 = 27, „gute Schätzung“, Kurve mit Hilfslinie |
+| 6 | Klarer Schleim an Tag 12–13 | Eisprung am Höhepunkt (Tag 13) |
+| 7 | Schmierblutung ab Tag 28 | Vorschlag „Neustart?“ ab dem ersten Tag, auch auf „Heute“; Annehmen setzt Tag 1 |
+| 8 | Kalender-Eintrag | Blutung, Schleim, Temperatur mit Komma gespeichert |
+| 9 | Check-in mit Zyklus-Zeichen | Lust und Temperatur gespeichert |
+| 10 | Kein Neustart markiert, Zyklus länger als sonst | Phasen laufen vorhergesagt weiter, Nachfrage; „Nein“ blendet sie für heute aus |
+| 11 | Umfeld informieren | Text passend zur Phase |
+| 12 | Darstellung | keine kaputten Texte, Kalender passt auf 320 px |
+
+**Ergebnis: 31 bestanden, 0 fehlgeschlagen, 0 JavaScript-Fehler.** Gesamtsimulation (14 Wochen): **325 bestanden, 0 fehlgeschlagen, 0 JavaScript-Fehler.**
+
 ## Ergebnis (19.12.2026, Version 2026-12-19.1)
 
 Übernommen aus `swoobii/fitness` (Stand 19.12.): Trainings-kcal und Wasser +0,5 l zählen erst nach gespeichertem Training (vorher Vorschau), Studio-kcal nach Dauer, kein Plateau-Zähler nach Krankheit (90 %-Einheit), „Tage im Rahmen“ im Wochenrückblick, schwebender Knopf „Training läuft“ auf jedem Tab statt doppeltem Hinweis, Figuren mit Körper und Kleidung, Darm-Plus (automatisch, laktosefrei), Baukasten (541 Zutaten, laktosefrei, ohne Zitrus), Welle reiten (Gefühl, Heißhunger, Prüfungsstress), Werkzeuge, Wissen, Sätze, Hilfe, Schlaf mit Abendroutine und Koffein-Hinweis, Gefühle über 4 Wochen.

@@ -35,7 +35,7 @@ async def S(pg, expr):
 async def invariants(pg, tag):
     bad = await pg.evaluate("""()=>{const v=[...document.querySelectorAll('main:not(.hide)')][0];const t=(v?v.innerText:'')+(document.querySelector('#sheetHost').innerText||'');
       const out=[];for(const w of ['undefined','NaN','[object','Infinity'])if(t.includes(w))out.push('Text enthält '+w);
-      v&&v.querySelectorAll('section.card').forEach(c=>{if(!c.innerText.trim())out.push('leere Karte #'+(c.id||'?'))});
+      v&&v.querySelectorAll('section.card:not(.hide)').forEach(c=>{if(!c.innerText.trim())out.push('leere Karte #'+(c.id||'?'))});
       if(t.includes('konnte nicht geladen werden'))out.push('Bereich nicht geladen');
       if(document.documentElement.scrollWidth>window.innerWidth+1)out.push('horizontaler Überlauf '+document.documentElement.scrollWidth);
       return out}""")
@@ -157,6 +157,7 @@ async def main():
             await checkin(pg, energy, mood, body, sleep=random.choice([6, 7, 7, 8]), steps=random.randint(3000, 12000))
             if n == 2:
                 await set_now(pg, d, 7, 40, 'balance')
+                await pg.click('[data-cycfirst="sp"]')
                 await pg.fill('#cycD', (d - dt.timedelta(days=10)).isoformat()); await pg.click('#cycSet')
                 ok('Zyklus eingerichtet', await S(pg, 'F.cycInfo(S.set.cycStarts[0]+"")!==null && S.set.cycStarts.length===1'))
                 ok('Zyklus-Tag 11 am 16.12.', await S(pg, "F.cycInfo('2026-12-16').day===11"))
@@ -263,7 +264,7 @@ async def main():
         ok('Prüfungsphase: höchstens 2 Studio-Einheiten pro Woche', await S(pg, "['2027-02-01','2027-02-08','2027-02-15','2027-02-22'].every(m=>S.wo.filter(w=>w.type==='gym'&&w.date>=m&&w.date<=new Date(Date.parse(m)+6*864e5).toISOString().slice(0,10)).length<=2)"))
         ok('Prüfungsphase: Studio-Woche sonst 3×', await S(pg, "S.wo.filter(w=>w.type==='gym'&&w.date>='2027-03-01'&&w.date<='2027-03-07').length")==3)
         await pg.goto(URL + '#balance'); await pg.wait_for_timeout(80)
-        ok('Zyklusmuster nach Check-ins', 'Durchschnitt aus' in await pg.inner_text('#cycPattern'))
+        ok('Zyklusmuster nach Check-ins', 'Stimmung und Energie je Phase' in await pg.inner_text('#cycPattern'))
         ok('Tagebuch zeigt Einträge', await pg.locator('#journalCard .jr').count() >= 3)
         # Hilfe-Hinweis in der schweren Woche
         await set_now(pg, START + dt.timedelta(days=(low_week - 1) * 7 + 6), 20, 0)

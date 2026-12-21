@@ -327,6 +327,25 @@ body.haspill main.wrap{padding-bottom:180px}
 .scale10 button{min-height:40px;border-radius:10px;background:var(--soft);font-weight:800;font-size:14px;padding:0}
 .scale10 button[aria-pressed=true]{background:var(--acc-s);color:var(--acc-ink)}
 .know p{font-size:14px;margin:8px 0 0}
+
+/* Zyklus 2.0 */
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:10px}
+.cal .h{font-size:11px;font-weight:700;color:var(--mute);text-align:center}
+.cal button{aspect-ratio:1;min-height:0;border-radius:12px;padding:0;font-size:13px;font-weight:700;position:relative;background:var(--soft);color:var(--ink);border:2px solid transparent}
+.cal button.pr{opacity:.55}
+.cal button.t{border-color:var(--ink)}
+.cal button.st::before{content:"";position:absolute;top:3px;left:50%;transform:translateX(-50%);width:6px;height:6px;border-radius:3px;background:var(--ink)}
+.cal button .dt{position:absolute;bottom:3px;left:50%;transform:translateX(-50%);display:flex;gap:2px}
+.cal button .dt i{width:5px;height:5px;border-radius:3px;background:var(--ink);opacity:.7}
+.cal button .dt i.sp{background:#c2456e;opacity:1}
+.cal button.x{visibility:hidden}
+.conf{display:inline-flex;gap:3px;align-items:center}.conf i{width:8px;height:8px;border-radius:4px;background:var(--line)}.conf i.on{background:var(--acc-s)}
+.fc{display:flex;gap:8px;overflow-x:auto;margin-top:10px;padding-bottom:2px}
+.fc div{flex:none;background:var(--card2);border-radius:14px;padding:8px 12px;font-size:13px;border-left:5px solid}
+.fc b{display:block;font-size:14px}
+.pbar{display:grid;grid-template-columns:110px 1fr 34px;gap:8px;align-items:center;font-size:13px;margin-top:6px}
+.pbar .bar{margin:0}
+.bbt{width:100%;height:130px;display:block;margin-top:8px}
 </style>
 </head>
 <body>
@@ -389,6 +408,7 @@ body.haspill main.wrap{padding-bottom:180px}
 
 <main class="wrap hide" id="v-balance">
  <section class="card" id="cycCard"></section>
+ <section class="card" id="cycCal"></section>
  <section class="card" id="cycPattern"></section>
  <section class="card" id="journalCard"></section>
  <section class="card" id="waveCard"></section>
@@ -433,9 +453,9 @@ body.haspill main.wrap{padding-bottom:180px}
 <button id="curPill" class="hide" data-resume aria-label="Laufendes Training fortsetzen"></button>
 <div id="sheetHost"></div>
 
-<script src="data.js?v=2026-12-19.1"></script>
-<script src="anim.js?v=2026-12-19.1"></script>
-<script src="app.js?v=2026-12-19.1"></script>
+<script src="data.js?v=2026-12-22.1"></script>
+<script src="anim.js?v=2026-12-22.1"></script>
+<script src="app.js?v=2026-12-22.1"></script>
 <script>if(!window.__fitBooted){document.body.insertAdjacentHTML("afterbegin","<div class=\"banner warn\" style=\"margin:12px\">App wird aktualisiert … <button class=\"btn sm\" onclick=\"location.reload()\">Neu laden</button></div>");}</script>
 </body>
 </html>

@@ -165,7 +165,7 @@ FIT.PHASES = {
   spaet: { n: 'Sensible Tage', c: '#f0b48a', ico: '🫶', d: 'Vor dem nächsten Zyklus: manchmal dünnhäutiger, müder, Lust auf Süßes, Brustspannen.',
     move: 'Ruhige Einheiten, Spaziergänge, sanftes Yoga. Studio gern in der leichten Variante.', food: 'Regelmäßig essen gegen Heißhunger. Magnesium aus Haferflocken, Nüssen, dunkler Schokolade, Bananen. Genuss ist eingeplant.', social: 'Sag deinen Liebsten offen, dass du gerade sensibler bist. Gespräche mit Konfliktpotenzial lieber ein paar Tage verschieben. Erst atmen, dann antworten.', train: 'locker' }
 };
-FIT.BODY = [['brust', 'Brustspannen'], ['bauch', 'Unterleibsziehen'], ['kopf', 'Kopfschmerzen'], ['bloat', 'Blähbauch'], ['haut', 'Hautunreinheiten'], ['hunger', 'Heißhunger'], ['ruecken', 'Rücken verspannt'], ['leiste', 'Leiste zwickt'], ['schnupfen', 'Erkältet']];
+FIT.BODY = [['brust', 'Brustspannen'], ['bauch', 'Unterleibsziehen'], ['mittel', 'Mittelschmerz (seitlich)'], ['kopf', 'Kopfschmerzen'], ['bloat', 'Blähbauch'], ['haut', 'Hautunreinheiten'], ['hunger', 'Heißhunger'], ['ruecken', 'Rücken verspannt'], ['leiste', 'Leiste zwickt'], ['schnupfen', 'Erkältet']];
 
 /* Gefühle-Tagebuch */
 FIT.EMO = [['froh', '😊 froh'], ['ruhig', '😌 ruhig'], ['dankbar', '🙏 dankbar'], ['verbunden', '🤍 verbunden'], ['motiviert', '💪 motiviert'], ['muede', '😴 müde'], ['gestresst', '😵‍💫 gestresst'], ['aengstlich', '😟 ängstlich'], ['traurig', '😢 traurig'], ['gereizt', '😤 gereizt'], ['ueberfordert', '🌊 überfordert'], ['einsam', '🫥 einsam']];
@@ -403,5 +403,61 @@ FIT.PSY = {
     ['TelefonSeelsorge', '116 123'],
     ['Termin für Psychotherapie (Terminservice)', '116 117'],
     ['Notfall', '112']
+  ]
+};
+
+/* ---------- Zyklus 2.0 ----------
+   Mit Hormonspirale (Levonorgestrel) bleibt die Blutung oft aus, viele haben aber weiter einen Eisprung und spüren den Rhythmus.
+   Die App schätzt den Zyklus aus mehreren Quellen: markierte Neustarts, Schmierblutungen, Temperatur (3-über-6-Regel),
+   klarer dehnbarer Zervixschleim, Mittelschmerz und deinen persönlichen sensiblen Tagen aus den Check-ins. */
+FIT.CYC = {
+  sp: [[0, 'Keine'], [1, 'Schmierblutung'], [2, 'Etwas stärker']],
+  cm: [['tr', 'Trocken / nichts'], ['cr', 'Cremig'], ['kl', 'Klar & dehnbar']],
+  lib: [[1, 'Wenig'], [2, 'Normal'], [3, 'Viel']],
+  // Tipps zu Beschwerden des Tages (aus dem Check-in)
+  sym: {
+    brust: 'Brustspannen: ein gut sitzender Sport-BH, etwas weniger Salz und Koffein, Wärme oder Kühlen, was angenehmer ist.',
+    bauch: 'Unterleibsziehen: Wärmflasche, Katze-Kuh und Kindhaltung, ein kurzer Spaziergang. Bewegung lockert oft mehr als Liegen.',
+    mittel: 'Mittelschmerz: ein Zeichen für den Eisprung, harmlos und meist nach Stunden vorbei. Die App nutzt ihn für die Schätzung.',
+    kopf: 'Kopfschmerzen: ein großes Glas Wasser, frische Luft, regelmäßig essen. Häufen sie sich in einer Phase, sprich es bei der Frauenärztin an.',
+    bloat: 'Blähbauch: warm und gegart essen, Hülsenfrüchte lieber als Dal, Fenchel- oder Ingwertee, nicht zu viel Rohkost.',
+    haut: 'Hautunreinheiten: nichts ausdrücken, milde Pflege, genug schlafen. Vor den sensiblen Tagen ist das bei vielen normal.',
+    hunger: 'Heißhunger: regelmäßig essen und Eiweiß einplanen, z. B. Quark mit Himbeeren. Wenn er kommt: Welle reiten oder bewusst genießen.',
+    ruecken: 'Rücken verspannt: Rücken-Mobility (12 Min.) und Wärme. Im Studio heute ohne Rekordversuche.',
+    leiste: 'Leiste zwickt: im Training keine tiefen Beinübungen, die Hinweise stehen direkt bei den Übungen.',
+    schnupfen: 'Erkältet: Erholung geht vor. Viel trinken, warm essen, die Krank-Pause im Profil schützt deine Woche.'
+  },
+  // mehr Tipps je Phase, rotieren täglich
+  tips: {
+    ruhig: { move: ['Sanftes Yoga oder die Einheit „Für ruhige Tage“ tut jetzt gut.', 'Ein Spaziergang an der Luft hilft gegen Müdigkeit.', 'Studio geht, wenn du dich gut fühlst: Gewichte halten statt steigern.'],
+      food: ['Eisen tanken: Teriyaki-Hähnchen-Bowl oder Linsen-Dal, dazu Paprika oder Beeren für die Aufnahme.', 'Warme Mahlzeiten tun gut, z. B. Miso-Ramen.', 'Genug trinken, Ingwertee wärmt.'],
+      self: ['Plane heute bewusst etwas Ruhiges ein.', 'Früher ins Bett ist heute kein Luxus, sondern Pflege.', 'Kurzer Rückblick: Was hat dir in der letzten Phase gutgetan?'], rec: ['r_dal', 'r_teriyaki', 'r_ramen'] },
+    follikel: { move: ['Gute Phase für neue Rekorde: eine Wiederholung mehr bei Hip Thrust oder Beinpresse.', 'Lust auf Neues? Ein Tanzkurs passt jetzt besonders.', 'Dein Körper verträgt jetzt mehr Intensität.'],
+      food: ['Viel Eiweiß für den Aufbau: Bowls mit Hähnchen oder Lachs.', 'Frisch und bunt: Couscous-Salat oder Sushi-Bowl.', 'Overnight Oats mit Himbeeren nach dem Training.'],
+      self: ['Guter Moment, Lernpläne oder neue Gewohnheiten zu starten.', 'Nutz die Energie für Dinge, die du aufgeschoben hast.', 'Verabredungen planen: jetzt fällt Geselligkeit oft leicht.'], rec: ['r_teriyaki', 'r_couscous', 'r_sushibowl'] },
+    eisprung: { move: ['Volle Power im Studio, gut aufwärmen.', 'Sprungfreie Intensität: schwere Grundübungen statt Hüpfen, deine Leiste dankt es dir.', 'Danach dehnen nicht vergessen.'],
+      food: ['Leicht und frisch: Sushi-Bowl, Soba-Salat.', 'Viel trinken, dein Körper arbeitet auf Hochtouren.', 'Ballaststoffe und Gemüse halten die Energie stabil.'],
+      self: ['Gute Zeit für wichtige Gespräche und Präsentationen.', 'Schreib dir auf, wie du dich gerade fühlst. Das hilft dir in den sensiblen Tagen.', 'Sag Ja zu etwas Schönem.'], rec: ['r_sushibowl', 'r_soba', 'r_wok'] },
+    luteal: { move: ['Gewichte halten, sauber trainieren. Pilates und Mobility passen gut dazu.', 'Längere Spaziergänge statt intensiver Einheiten, wenn die Energie sinkt.', 'Rücken-Mobility gegen Verspannung.'],
+      food: ['Etwas mehr Hunger ist normal: Kartoffeln, Reis und Hafer halten satt und die Laune stabil.', 'Magnesium: Haferflocken, Nüsse, dunkle Schokolade.', 'Regelmäßig essen beugt Heißhunger vor.'],
+      self: ['Plane Puffer in deinen Kalender ein.', 'Weniger zusagen, mehr für dich.', 'Meal Prep jetzt erledigen, dann sind die sensiblen Tage entspannter.'], rec: ['r_oats_schoko', 'r_lachs_pueree', 'r_curry'] },
+    spaet: { move: ['Ruhige Einheiten, Yoga, Spaziergänge. Studio in der leichten Variante zählt genauso.', 'Bewegung hilft gegen Ziehen und Laune, auch 10 Minuten reichen.', 'Heute keine Rekorde nötig.'],
+      food: ['Warm und tröstlich: Kartoffelbrei mit Spiegelei oder Kokos-Curry.', 'Weniger Salz gegen Wassereinlagerungen und Brustspannen.', 'Genuss ist eingeplant: Schokolade ohne schlechtes Gewissen.'],
+      self: ['Erst atmen, dann antworten.', 'Sag offen, dass du gerade dünnhäutiger bist.', 'Das Gefühl ist echt, die Lautstärke ist hormonell aufgedreht. Es geht vorbei.'], rec: ['r_pueree_ei', 'r_curry', 'r_oats_schoko'] }
+  },
+  // Nachricht fürs Umfeld (teilen)
+  share: {
+    ruhig: 'Kurzes Update von mir: Ich bin gerade in einer ruhigeren Phase und brauche etwas mehr Ruhe. Liegt nicht an dir 💛',
+    follikel: 'Kurzes Update von mir: Ich hab gerade richtig Energie. Lust, was zusammen zu unternehmen? 💛',
+    eisprung: 'Kurzes Update von mir: Mir geht es gerade richtig gut. Gute Zeit für Pläne und Gespräche 💛',
+    luteal: 'Kurzes Update von mir: Meine Energie wird gerade ruhiger. Ich plane mir etwas mehr Puffer ein 💛',
+    spaet: 'Kurzes Update von mir: Ich bin gerade in meinen sensiblen Tagen und etwas dünnhäutiger. Wenn ich kurz angebunden bin: liegt nicht an dir. Eine Umarmung oder Ruhe hilft mir am meisten 💛'
+  },
+  info: [
+    ['Wie schätzt die App?', 'Sie kombiniert deine markierten Neustarts, Schmierblutungen, Temperatur, Zervixschleim, Mittelschmerz und die Tage, an denen du dich im Check-in sensibel fühlst. Je mehr Zeichen, desto genauer.'],
+    ['Temperatur (freiwillig)', 'Morgens vor dem Aufstehen messen, immer gleich (z. B. im Mund). Steigt sie 3 Tage hintereinander über die 6 Tage davor (um ca. 0,2 °C), war der Eisprung meist am Tag davor. Mit Spirale ist das oft weiter sichtbar.'],
+    ['Zervixschleim (freiwillig)', 'Klar und dehnbar wie Eiweiß deutet auf die fruchtbaren Tage hin. Die Hormonspirale macht den Schleim oft dicker, darum ist das Zeichen bei dir eher ein Hinweis als ein Beweis.'],
+    ['Schmierblutungen', 'Mit Spirale häufig und meist harmlos. Kommen sie regelmäßig, können sie einen Neustart anzeigen. Bei starken, schmerzhaften oder ungewohnten Blutungen: Frauenärztin.'],
+    ['Wichtig', 'Die App ist keine Verhütungs-App und keine Diagnose. Sie hilft dir, deinen Rhythmus zu verstehen und den Alltag daran anzupassen.']
   ]
 };

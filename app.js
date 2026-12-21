@@ -1,7 +1,7 @@
 /* Sarahs Fitness-App · Logik. Daten liegen nur auf diesem Gerät (localStorage, Fotos in IndexedDB). */
 (() => {
 'use strict';
-const VERSION = '2026-12-19.1';
+const VERSION = '2026-12-22.1';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +36,7 @@ function blankSet() {
 }
 function blank() {
   return { v: 1, set: blankSet(), sess: null, prog: {}, wo: [], food: {}, myFoods: [], fav: {}, day: {}, wt: {}, meas: {}, photos: [], fest: {}, pause: null, reduceNext: false,
-    mplan: {}, shop: {}, shopX: [], water: {}, ms: {}, onb: 0, bk: 0, rev: {}, cur: null, jr: {}, breath: {}, alltag: {}, wv: [] };
+    mplan: {}, shop: {}, shopX: [], water: {}, ms: {}, onb: 0, bk: 0, rev: {}, cur: null, jr: {}, breath: {}, alltag: {}, wv: [], cyc: {} };
 }
 function load(o) {
   o = o || {};
@@ -44,14 +44,14 @@ function load(o) {
   S.set = Object.assign(blankSet(), o.set || {});
   S.set.bonus = Object.assign({ ...T.bonus }, S.set.bonus || {});
   for (const k of ['cycStarts', 'periods', 'trainDays']) if (!Array.isArray(S.set[k])) S.set[k] = blankSet()[k];
-  for (const k of ['prog', 'food', 'fav', 'day', 'wt', 'meas', 'fest', 'ms', 'rev', 'mplan', 'shop', 'water', 'jr', 'breath', 'alltag']) if (!S[k] || typeof S[k] !== 'object' || Array.isArray(S[k])) S[k] = {};
+  for (const k of ['prog', 'food', 'fav', 'day', 'wt', 'meas', 'fest', 'ms', 'rev', 'mplan', 'shop', 'water', 'jr', 'breath', 'alltag', 'cyc']) if (!S[k] || typeof S[k] !== 'object' || Array.isArray(S[k])) S[k] = {};
   for (const k of ['wo', 'myFoods', 'photos', 'shopX', 'wv']) if (!Array.isArray(S[k])) S[k] = [];
   if (!S.sess) { S.sess = {}; for (const [k, v] of Object.entries(FIT.SESSIONS)) S.sess[k] = v.ex.map(e => JSON.parse(JSON.stringify(e))); }
   for (const k of FIT.ROTATION) { if (!Array.isArray(S.sess[k])) S.sess[k] = FIT.SESSIONS[k].ex.map(e => ({ ...e })); for (const e of S.sess[k]) initProg(e); }
 }
 function initProg(e) { if (!S.prog[e.id]) S.prog[e.id] = { w: e.kind === 'w' ? e.w : 0, t: e.lo, st: 0, n: 0 }; }
 try { const raw = localStorage.getItem(KEY); load(raw ? JSON.parse(raw) : null); } catch (e) { load(null); }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Speichern fehlgeschlagen: Speicher voll?'); } };
+const save = () => { CYM.clear(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Speichern fehlgeschlagen: Speicher voll?'); } };
 const dayRec = d => S.day[d] = S.day[d] || {};
 const chk = d => (S.day[d] && S.day[d].chk) || null;
 
@@ -87,26 +87,109 @@ const woOn = d => S.wo.filter(w => w.date === d);
 const weekWos = d => { const m = monday(d), e = addD(m, 6); return S.wo.filter(w => w.date >= m && w.date <= e); };
 const gymGoal = d => isExam(d) ? Math.min(2, S.set.trainDays.length || 2) : (S.set.trainDays.length || 3);
 
-/* ---------- Zyklus (geschätzt) ---------- */
-function phaseOf(day, L) {
-  const ov = L - 14;
+/* ---------- Zyklus 2.0 (geschätzt aus mehreren Zeichen) ---------- */
+let CYV = 0; const CYM = new Map(); // Cache, wird bei jedem Speichern geleert
+const cycLog = d => (S.cyc && S.cyc[d]) || {};
+const starts = () => [...S.set.cycStarts].sort();
+/* Tag mit „sensiblen“ Zeichen: schlechte Stimmung/Energie + typische Körperzeichen + gereizt/traurig im Tagebuch */
+function pmsScore(d) {
+  const c = chk(d); let sc = 0;
+  if (c) { if (c.mood && c.mood <= 2) sc++; if (c.energy && c.energy <= 2) sc++; sc += Math.min(2, (c.body || []).filter(b => ['brust', 'hunger', 'bloat', 'haut', 'bauch', 'kopf'].includes(b)).length); }
+  if ((S.jr[d] || []).some(j => (j.emo || []).some(e => ['gereizt', 'traurig', 'ueberfordert'].includes(e)))) sc++;
+  return sc;
+}
+const isPms = d => pmsScore(d) >= 2;
+function phaseAt(day, len, ov, pl) {
   if (day <= 5) return 'ruhig';
-  if (day < ov - 1) return 'follikel';
-  if (day <= ov + 2) return 'eisprung';
-  if (day <= L - 6) return 'luteal';
-  return 'spaet';
+  if (day > len - pl) return 'spaet';
+  if (day < ov - 2) return 'follikel';
+  if (day <= ov + 1) return 'eisprung';
+  return 'luteal';
+}
+function phaseOf(day, L) { return phaseAt(day, L, L - 14, 6); }
+/* Eisprung in einem Zyklusabschnitt [st, bis] finden: Temperatur (3 über 6), sonst klarer Schleim (Höhepunkt), sonst Mittelschmerz */
+function ovIn(st, until) {
+  const n = dayNum(until) - dayNum(st) + 1, T = [];
+  for (let i = 0; i < n; i++) { const x = addD(st, i), t = cycLog(x).bbt; if (t > 34 && t < 39) T.push([i + 1, t]); }
+  for (let k = 6; k + 2 < T.length; k++) {
+    const base = Math.max(...T.slice(k - 6, k).map(x => x[1])), three = T.slice(k, k + 3);
+    if (three[0][0] - T[k - 1][0] <= 2 && three.every(x => x[1] >= base + .15) && three.some(x => x[1] >= base + .2) && three[2][0] - three[0][0] <= 4)
+      return { day: three[0][0] - 1, src: 'temp' };
+  }
+  let peak = null;
+  for (let i = 0; i < n; i++) if (cycLog(addD(st, i)).cm === 'kl') peak = i + 1;
+  if (peak && peak >= 8 && n - peak >= 1) return { day: peak, src: 'schleim' };
+  for (let i = 7; i < n; i++) { const c = chk(addD(st, i)); if (c && (c.body || []).includes('mittel')) return { day: i + 1, src: 'mittel' }; }
+  return null;
+}
+/* Persönliche Werte aus abgeschlossenen Zyklen: Länge, sensible Tage vor dem Neustart, Länge der zweiten Hälfte */
+function cycStats() {
+  const key = 'stats'; if (CYM.has(key)) return CYM.get(key);
+  const st = starts(), lens = [], pls = [], luts = [];
+  for (let i = 1; i < st.length; i++) {
+    const a = st[i - 1], b = st[i], len = dayNum(b) - dayNum(a);
+    if (len < 18 || len > 50) continue;
+    if (len >= 21 && len <= 45) lens.push(len);
+    let first = null, gap = 0;
+    for (let j = 1; j <= 12; j++) { const x = addD(b, -j); if (isPms(x)) { first = j; gap = 0; } else if (first != null && ++gap > 1) break; else if (first == null && j > 4) break; }
+    if (first) pls.push(first);
+    const ov = ovIn(a, addD(b, -1)); if (ov && ov.src !== 'mittel') { const lu = len - ov.day; if (lu >= 9 && lu <= 17) luts.push(lu); }
+  }
+  const mean = a => a.reduce((x, y) => x + y, 0) / a.length, recent = lens.slice(-4);
+  const L = recent.length ? Math.round(mean(recent)) : clamp(S.set.cycLen || 28, 21, 40);
+  const sd = recent.length > 1 ? Math.sqrt(mean(recent.map(x => (x - mean(recent)) ** 2))) : null;
+  const pl = pls.length ? clamp(Math.round((mean(pls.slice(-4)) * pls.slice(-4).length + 6) / (pls.slice(-4).length + 1)), 3, 10) : 6;
+  const lut = luts.length ? Math.round(mean(luts.slice(-3))) : 13;
+  const r = { L, sd, n: recent.length, pl, plLearned: pls.length, lut, lens, min: lens.length ? Math.min(...recent) : null, max: lens.length ? Math.max(...recent) : null };
+  CYM.set(key, r); return r;
 }
 function cycInfo(d) {
-  const st = S.set.cycStarts.filter(x => x <= d).sort().pop();
-  if (!st) return null;
-  const L = clamp(S.set.cycLen || 28, 21, 40), day = ((dayNum(d) - dayNum(st)) % L) + 1;
-  return { day, L, ph: phaseOf(day, L), start: st };
+  if (CYM.has(d)) return CYM.get(d);
+  const st = starts(), cur = st.filter(x => x <= d).pop();
+  if (!cur) { CYM.set(d, null); return null; }
+  const nx = st.find(x => x > cur), stt = cycStats();
+  let start = cur, pred = false, len, ov = null;
+  const since = dayNum(d) - dayNum(cur);
+  if (nx) len = dayNum(nx) - dayNum(cur);
+  else {
+    ov = ovIn(cur, d);
+    len = ov ? ov.day + stt.lut : stt.L;
+    if (since >= len) { const k = Math.floor((since - len) / stt.L); start = addD(cur, len + k * stt.L); len = stt.L; pred = true; ov = null; } // vorhergesagte Folgezyklen
+  }
+  if (nx && !ov) ov = ovIn(cur, addD(nx, -1));
+  const day = dayNum(d) - dayNum(start) + 1;
+  const ovDay = ov && !pred ? ov.day : len - stt.lut;
+  const ph = phaseAt(day, len, ovDay, stt.pl);
+  let conf = 0; const why = [];
+  if (stt.n >= 3 && stt.sd != null && stt.sd <= 3) { conf += 2; why.push(`${stt.n + 1} markierte Neustarts, Länge recht gleichmäßig`); } else if (st.length >= 2) { conf += 1; why.push(`${st.length} markierte Neustarts`); } else why.push('1 markierter Neustart');
+  if (ov && !pred) { conf += ov.src === 'temp' ? 2 : 1; why.push(ov.src === 'temp' ? `Temperaturanstieg: Eisprung um Tag ${ov.day}` : ov.src === 'schleim' ? `klarer Schleim: Eisprung um Tag ${ov.day}` : `Mittelschmerz an Tag ${ov.day}`); }
+  if (stt.plLearned) { conf += 1; why.push(`deine sensiblen Tage beginnen meist ca. ${stt.pl} Tage vor dem Neustart`); }
+  if (pred) { conf = Math.max(0, conf - 1); why.push('ohne neue Markierung fortgeschrieben'); }
+  const r = { day, L: len, ph, start, pred, ov: ov && !pred ? ov : null, ovDay, pl: stt.pl, conf: conf >= 4 ? 'gut' : conf >= 2 ? 'mittel' : 'grob', why, next: addD(start, len), late: !nx && pred && since >= (dayNum(start) - dayNum(cur)) + 2 && dayNum(start) - dayNum(cur) <= stt.L + 10 && since < stt.L * 2 };
+  CYM.set(d, r); return r;
+}
+/* Ausblick: wann beginnen die nächsten Phasen? */
+function cycForecast(d, days = 42) {
+  const out = []; let last = cycInfo(d) && cycInfo(d).ph;
+  for (let i = 1; i <= days; i++) { const x = addD(d, i), ci = cycInfo(x); if (!ci) break; if (ci.ph !== last) { out.push({ d: x, ph: ci.ph }); last = ci.ph; } }
+  return out;
+}
+/* Vorschlag „Neustart?“: Schmierblutung, sensible Tage vorbei oder Zyklus länger als sonst */
+function cycSuggest(d) {
+  const ci = cycInfo(d); if (!ci || (S.day[d] && S.day[d].cycno)) return null;
+  const lastStart = starts().filter(x => x <= d).pop(), sinceSt = dayNum(d) - dayNum(lastStart);
+  if (sinceSt < 16) return null;
+  for (let i = 0; i < 3; i++) { const x = addD(d, -i); if ((cycLog(x).sp || 0) >= 1) { let f = x; while ((cycLog(addD(f, -1)).sp || 0) >= 1) f = addD(f, -1); return { k: 'sp', d: f, t: `Schmierblutung seit ${dShort(f)}. Könnte das ein Neustart sein?` }; } }
+  const y = addD(d, -1), c = chk(d);
+  if ((ci.ph === 'spaet' || ci.late || ci.day >= ci.L - 3) && isPms(y) && isPms(addD(d, -2)) && c && c.mood >= 4 && !isPms(d)) return { k: 'pms', d, t: 'Die sensiblen Tage scheinen vorbei. Fühlt sich heute wie ein Neustart an?' };
+  if (ci.late) return { k: 'late', d, t: `Dein Zyklus ist länger als sonst (Tag ${sinceSt + 1}). Gab es ein Zeichen für einen Neustart?` };
+  return null;
 }
 function setCycStart(d) {
   const L = S.set.cycStarts.filter(x => x !== d);
-  L.push(d); L.sort(); S.set.cycStarts = L.slice(-12);
-  const diffs = []; for (let i = 1; i < S.set.cycStarts.length; i++) { const x = dayNum(S.set.cycStarts[i]) - dayNum(S.set.cycStarts[i - 1]); if (x >= 21 && x <= 40) diffs.push(x); }
-  if (diffs.length) S.set.cycLen = Math.round(diffs.slice(-3).reduce((a, b) => a + b, 0) / Math.min(3, diffs.length));
+  L.push(d); L.sort(); S.set.cycStarts = L.slice(-24);
+  const diffs = []; for (let i = 1; i < S.set.cycStarts.length; i++) { const x = dayNum(S.set.cycStarts[i]) - dayNum(S.set.cycStarts[i - 1]); if (x >= 21 && x <= 45) diffs.push(x); }
+  if (diffs.length) S.set.cycLen = Math.round(diffs.slice(-4).reduce((a, b) => a + b, 0) / Math.min(4, diffs.length));
   save();
 }
 /* Muster aus Check-ins: Stimmung und Energie je Phase */
@@ -564,9 +647,12 @@ function calmFor(d) {
 }
 function renderCycMini() {
   const d = today(), ci = cycInfo(d), el = $('#cycMini');
-  if (!ci) { el.innerHTML = `<div class="row sb" style="flex-wrap:nowrap"><div><h3>🌸 Dein Zyklus</h3><p class="mute">Auch mit Spirale gibt es oft einen Rhythmus. Richte es ein, dann passt die App Training, Essen und Tipps daran an.</p></div><button class="btn sm" data-go="balance" style="flex:none">Einrichten</button></div>`; return; }
-  const ph = PH[ci.ph];
-  el.innerHTML = `<div class="phase"><div class="ico" style="background:${ph.c}33">${ph.ico}</div><div style="flex:1"><div class="tiny">Tag ${ci.day} von ca. ${ci.L} · geschätzt</div><h3>${ph.n}</h3><p class="mute" style="margin-top:2px">${esc(ph.social)}</p></div></div><button class="btn ghost sm" data-go="balance" style="margin-top:10px;width:100%">Mehr Tipps für heute</button>`;
+  if (!ci) { el.innerHTML = `<div class="row sb" style="flex-wrap:nowrap"><div><h3>🌸 Dein Zyklus</h3><p class="mute">Auch mit Spirale gibt es oft einen Rhythmus. In 30 Sekunden eingerichtet, dann passt die App Training, Essen und Tipps daran an.</p></div><button class="btn sm" data-go="balance" style="flex:none">Einrichten</button></div>`; return; }
+  const ph = PH[ci.ph], sug = cycSuggest(d), ns = cycForecast(d, 7).find(x => x.ph === 'spaet');
+  el.innerHTML = `<div class="phase"><div class="ico" style="background:${ph.c}33">${ph.ico}</div><div style="flex:1"><div class="tiny">Tag ${ci.day} von ca. ${ci.L} · ${confDots(ci.conf)} ${CONF_TXT[ci.conf]}</div><h3>${ph.n}</h3><p class="mute" style="margin-top:2px">${esc(pick(FIT.CYC.tips[ci.ph].self, d))}</p></div></div>
+  ${sug ? `<div class="banner" style="margin:10px 0 0"><b>${esc(sug.t)}</b><div class="two" style="margin-top:8px"><button class="btn sm" data-cycstart="${sug.d}">Ja, Tag 1</button><button class="btn ghost sm" data-cycno>Nein</button></div></div>` : ''}
+  ${ns && ci.ph !== 'spaet' ? `<p class="tiny" style="margin-top:8px">🫶 Sensible Tage voraussichtlich ab ${WDL[wd(ns.d)]}, ${dShort(ns.d)}</p>` : ''}
+  <div class="two" style="margin-top:10px"><button class="btn ghost sm" data-calday="${d}">Zeichen eintragen</button><button class="btn ghost sm" data-go="balance">Tipps für heute</button></div>`;
 }
 /* +0,5 l erst, wenn heute wirklich trainiert wurde (Studio oder mind. 30 Min. Bewegung) */
 const sweaty = w => w.type === 'gym' || (w.dur || 0) >= 30;
@@ -645,19 +731,28 @@ function bindScale(id, set) { $('#' + id).onclick = e => { const b = e.target.cl
 function bindChips(id, arr) { $('#' + id).onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k, i = arr.indexOf(k); if (i >= 0) arr.splice(i, 1); else arr.push(k); b.setAttribute('aria-pressed', i < 0); }; }
 function checkinSheet() {
   const d = today(), c = { ...(chk(d) || { body: [] }) }; c.body = [...(c.body || [])];
-  const y = addD(d, -1), steps = (S.day[y] || {}).steps;
+  const y = addD(d, -1), steps = (S.day[y] || {}).steps, cl = { ...cycLog(d) };
   openSheet(`<h2>☀️ Check-in</h2><p class="mute">Kurz und ehrlich. Hier gibt es kein richtig oder falsch.</p>
   <h3 style="margin-top:14px">Wie lange hast du geschlafen?</h3><div class="seg" id="ciH">${[5, 6, 7, 8, 9].map(h => `<button aria-pressed="${c.sleepH === h}" data-v="${h}">${h === 5 ? '≤ 5' : h === 9 ? '9+' : h} Std.</button>`).join('')}</div>
   <h3>Wie war die Nacht?</h3><div class="seg" id="ciQ">${[['1', 'Unruhig'], ['2', 'Geht so'], ['3', 'Erholsam']].map(([v, l]) => `<button aria-pressed="${c.sleepQ === +v}" data-v="${v}">${l}</button>`).join('')}</div>
   <h3 style="margin-top:6px">Energie</h3>${scaleHTML('ciE', ENERGY, c.energy)}
   <h3 style="margin-top:14px">Stimmung</h3>${scaleHTML('ciM', MOODS, c.mood)}
   <h3 style="margin-top:14px">Körper (mehrere möglich)</h3><div class="chips" id="ciB">${FIT.BODY.map(([k, l]) => `<button data-k="${k}" aria-pressed="${c.body.includes(k)}">${l}</button>`).join('')}</div>
+  ${cycInfo(d) ? `<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">🌸 Zyklus-Zeichen (freiwillig)</summary>
+   <h3 style="margin-top:10px">Blutung</h3><div class="seg" id="ciSp">${FIT.CYC.sp.map(([v, l]) => `<button data-v="${v}" aria-pressed="${(cl.sp || 0) === v}">${l}</button>`).join('')}</div>
+   <h3>Zervixschleim</h3><div class="seg" id="ciCm">${FIT.CYC.cm.map(([v, l]) => `<button data-v="${v}" aria-pressed="${cl.cm === v}">${l}</button>`).join('')}</div>
+   <h3>Lust</h3><div class="seg" id="ciLib">${FIT.CYC.lib.map(([v, l]) => `<button data-v="${v}" aria-pressed="${cl.lib === v}">${l}</button>`).join('')}</div>
+   <div class="fld"><label for="ciT">Temperatur morgens (°C)</label><input id="ciT" type="text" inputmode="decimal" autocomplete="off" placeholder="z. B. 36,45" value="${cl.bbt ? nf(cl.bbt, 2) : ''}"></div></details>` : ''}
   <div class="fld"><label for="ciS">Schritte gestern (aus der Health-App, freiwillig)</label><input id="ciS" type="text" inputmode="numeric" autocomplete="off" value="${steps ?? ''}"></div>
   <button class="btn" id="ciOk">Speichern</button>`);
   const seg = (id, key) => { $('#' + id).onclick = e => { const b = e.target.closest('button'); if (!b) return; c[key] = +b.dataset.v; $$('#' + id + ' button').forEach(x => x.setAttribute('aria-pressed', x === b)); }; };
   seg('ciH', 'sleepH'); seg('ciQ', 'sleepQ');
   bindScale('ciE', v => c.energy = v); bindScale('ciM', v => c.mood = v); bindChips('ciB', c.body);
+  const cseg = (id, key, conv) => { const el = $('#' + id); if (!el) return; el.onclick = e => { const b = e.target.closest('button'); if (!b) return; const v = conv(b.dataset.v); cl[key] = cl[key] === v && key !== 'sp' ? undefined : v; $$('#' + id + ' button').forEach(z => z.setAttribute('aria-pressed', z.dataset.v === String(cl[key]))); }; };
+  cseg('ciSp', 'sp', Number); cseg('ciCm', 'cm', String); cseg('ciLib', 'lib', Number);
   $('#ciOk').onclick = () => {
+    if ($('#ciT')) { const tv = $('#ciT').value.trim(), t = num(tv); if (tv && !(t >= 35 && t <= 38.5)) return toast('Temperatur bitte zwischen 35 und 38,5 °C'); cl.bbt = tv ? Math.round(t * 100) / 100 : undefined;
+      const clean = Object.fromEntries(Object.entries(cl).filter(([, v]) => v !== undefined && v !== 0 && v !== '')); if (Object.keys(clean).length) S.cyc[d] = clean; else delete S.cyc[d]; }
     dayRec(d).chk = c; const st = parseInt(String($('#ciS').value).replace(/\D/g, ''));
     if (st > 0 && st < 100000) dayRec(y).steps = st;
     save(); closeSheet(); renderAll();
@@ -725,30 +820,115 @@ function relaxSheet(id) {
 }
 
 /* ---------- Balance ---------- */
+const CONF_TXT = { grob: 'grobe Schätzung', mittel: 'mittlere Sicherheit', gut: 'gute Schätzung' };
+const confDots = c => `<span class="conf" aria-label="${CONF_TXT[c]}">${[0, 1, 2].map(i => `<i class="${i <= ({ grob: 0, mittel: 1, gut: 2 })[c] ? 'on' : ''}"></i>`).join('')}</span>`;
+const pick = (L, d, k = 0) => L[(dayNum(d) + k) % L.length];
+function cycTipsHTML(d, ci) {
+  const T = FIT.CYC.tips[ci.ph], c = chk(d), rec = recById(pick(T.rec, d));
+  const sym = ((c && c.body) || []).filter(b => FIT.CYC.sym[b]).map(b => FIT.CYC.sym[b]);
+  return `<div class="tipg"><div><b>Bewegung</b>${esc(pick(T.move, d))}</div>
+  <div><b>Essen</b>${esc(pick(T.food, d))}${rec ? `<div class="row" style="margin-top:8px"><button class="btn ghost sm" data-food="${rec.id}">${rec.ico} ${esc(rec.n)} eintragen</button></div>` : ''}</div>
+  <div><b>Miteinander</b>${esc(PH[ci.ph].social)}</div><div><b>Für dich</b>${esc(pick(T.self, d))}</div>
+  ${sym.length ? `<div><b>Zu deinen Zeichen heute</b>${sym.map(esc).join('<br>')}</div>` : ''}</div>`;
+}
+function fcHTML(d) {
+  const f = cycForecast(d).slice(0, 5); if (!f.length) return '';
+  return `<div class="fc">${f.map(x => `<div style="border-color:${PH[x.ph].c}"><b>${PH[x.ph].ico} ${PH[x.ph].n}</b>ab ${WD[wd(x.d)]} ${dShort(x.d)}</div>`).join('')}</div>`;
+}
+let calM = null;
+function renderCycCal() {
+  const d = today(); if (!cycInfo(d)) { $('#cycCal').innerHTML = ''; $('#cycCal').classList.add('hide'); return; }
+  $('#cycCal').classList.remove('hide');
+  const m0 = calM || d.slice(0, 7) + '-01', y = +m0.slice(0, 4), mo = +m0.slice(5, 7), first = wd(m0), days = new Date(Date.UTC(y, mo, 0)).getUTCDate(), st = new Set(starts());
+  let cells = WD.map(w => `<span class="h">${w}</span>`).join('') + Array.from({ length: first }, () => '<button class="x" tabindex="-1" aria-hidden="true"></button>').join('');
+  for (let i = 1; i <= days; i++) {
+    const x = m0.slice(0, 8) + pad2(i), ci = cycInfo(x), lg = cycLog(x), c = chk(x), fut = x > d;
+    const dots = [(lg.sp || 0) >= 1 ? '<i class="sp"></i>' : '', lg.bbt ? '<i></i>' : '', lg.cm === 'kl' || (c && (c.body || []).includes('mittel')) ? '<i></i>' : '', !fut && isPms(x) ? '<i></i>' : ''].join('');
+    cells += `<button data-calday="${x}" class="${x === d ? 't' : ''} ${fut ? 'pr' : ''} ${st.has(x) ? 'st' : ''}" style="${ci ? `background:${PH[ci.ph].c}${fut || ci.pred ? '55' : '99'}` : ''}" aria-label="${dShort(x)}${ci ? ', ' + PH[ci.ph].n + ', Tag ' + ci.day : ''}${st.has(x) ? ', Neustart' : ''}">${i}${dots ? `<span class="dt">${dots}</span>` : ''}</button>`;
+  }
+  $('#cycCal').innerHTML = `<div class="row sb"><h2>📅 Zykluskalender</h2><div class="row" style="gap:4px"><button class="x" data-calnav="-1" aria-label="Vorheriger Monat">‹</button><b style="font-size:14px;min-width:110px;text-align:center">${MON[mo - 1]} ${y}</b><button class="x" data-calnav="1" aria-label="Nächster Monat">›</button></div></div>
+  <div class="cal">${cells}</div>
+  <div class="row" style="margin-top:10px;gap:10px;flex-wrap:wrap">${Object.entries(PH).map(([k, p]) => `<span class="tiny"><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${p.c};margin-right:4px"></i>${p.n}</span>`).join('')}</div>
+  <p class="tiny" style="margin-top:6px">● oben = Neustart · Punkte unten = Zeichen (rosa: Schmierblutung) · blass = Vorhersage. Tag antippen zum Eintragen.</p>`;
+}
+function cycDaySheet(x) {
+  const lg = { ...cycLog(x) }, d = today(), ci = cycInfo(x), isSt = starts().includes(x);
+  openSheet(`<h2>${dLong(x)}</h2>${ci ? `<p class="mute">${PH[ci.ph].ico} ${PH[ci.ph].n} · Tag ${ci.day}${x > d ? ' · Vorhersage' : ''}</p>` : ''}
+  ${x > d ? '<p class="tiny">In der Zukunft kannst du noch nichts eintragen.</p>' : `
+  <h3 style="margin-top:12px">Blutung</h3><div class="seg" id="cdSp">${FIT.CYC.sp.map(([v, l]) => `<button data-v="${v}" aria-pressed="${(lg.sp || 0) === v}">${l}</button>`).join('')}</div>
+  <h3>Zervixschleim (freiwillig)</h3><div class="seg" id="cdCm">${FIT.CYC.cm.map(([v, l]) => `<button data-v="${v}" aria-pressed="${lg.cm === v}">${l}</button>`).join('')}</div>
+  <h3>Lust</h3><div class="seg" id="cdLib">${FIT.CYC.lib.map(([v, l]) => `<button data-v="${v}" aria-pressed="${lg.lib === v}">${l}</button>`).join('')}</div>
+  <div class="fld"><label for="cdT">Temperatur morgens (°C, freiwillig)</label><input id="cdT" type="text" inputmode="decimal" autocomplete="off" placeholder="z. B. 36,45" value="${lg.bbt ? nf(lg.bbt, 2) : ''}"></div>
+  <label class="chk"><input type="checkbox" id="cdSt" ${isSt ? 'checked' : ''}><span>Das war ein Neustart (Tag 1)</span></label>
+  <button class="btn" id="cdOk" style="margin-top:8px">Speichern</button>`}`);
+  if (x > d) return;
+  const seg = (id, key, conv) => { $('#' + id).onclick = e => { const b = e.target.closest('button'); if (!b) return; const v = conv(b.dataset.v); lg[key] = lg[key] === v && key !== 'sp' ? undefined : v; $$('#' + id + ' button').forEach(z => z.setAttribute('aria-pressed', z.dataset.v === String(lg[key]))); }; };
+  seg('cdSp', 'sp', Number); seg('cdCm', 'cm', String); seg('cdLib', 'lib', Number);
+  $('#cdOk').onclick = () => {
+    const tv = $('#cdT').value.trim(), t = num(tv);
+    if (tv && !(t >= 35 && t <= 38.5)) return toast('Temperatur bitte zwischen 35 und 38,5 °C');
+    lg.bbt = tv ? Math.round(t * 100) / 100 : undefined;
+    const clean = Object.fromEntries(Object.entries(lg).filter(([, v]) => v !== undefined && v !== 0 && v !== ''));
+    S.cyc = S.cyc || {}; if (Object.keys(clean).length) S.cyc[x] = clean; else delete S.cyc[x];
+    const want = $('#cdSt').checked;
+    if (want && !isSt) setCycStart(x); else if (!want && isSt) { S.set.cycStarts = S.set.cycStarts.filter(z => z !== x); if (!S.set.cycStarts.length) S.set.cycStarts = []; }
+    save(); closeSheet(); renderAll(); toast('Gespeichert 🌸');
+  };
+}
+function bbtSVG(ci, d) {
+  const pts = []; for (let i = 0; i < Math.min(ci.day, 45); i++) { const x = addD(ci.start, i), t = cycLog(x).bbt; if (t) pts.push([i + 1, t]); }
+  if (pts.length < 3) return '';
+  const W = 300, H = 130, x1 = Math.max(ci.L, pts[pts.length - 1][0]), lo = Math.min(...pts.map(p => p[1])) - .1, hi = Math.max(...pts.map(p => p[1])) + .1;
+  const X = v => 14 + (v - 1) / (x1 - 1) * (W - 28), Y = v => 10 + (1 - (v - lo) / (hi - lo)) * (H - 30);
+  let cover = ''; if (ci.ov && ci.ov.src === 'temp') { const pre = pts.filter(p => p[0] <= ci.ov.day).slice(-6).map(p => p[1]); if (pre.length) { const cv = Math.max(...pre) + .05; cover = `<line x1="14" x2="${W - 14}" y1="${Y(cv)}" y2="${Y(cv)}" stroke="var(--rose)" stroke-dasharray="4 4"/><line x1="${X(ci.ov.day)}" x2="${X(ci.ov.day)}" y1="6" y2="${H - 20}" stroke="var(--lav)" stroke-dasharray="3 3"/>`; } }
+  return `<h3 style="margin-top:14px">Temperatur in diesem Zyklus</h3><svg class="bbt" viewBox="0 0 ${W} ${H}" role="img" aria-label="Temperaturkurve">${cover}<polyline fill="none" stroke="var(--acc-s)" stroke-width="2.5" points="${pts.map(p => X(p[0]) + ',' + Y(p[1])).join(' ')}"/>${pts.map(p => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="3" fill="var(--acc)"/>`).join('')}<text x="14" y="${H - 4}">Tag 1</text><text x="${W - 14}" y="${H - 4}" text-anchor="end">Tag ${x1}</text><text x="${W - 14}" y="14" text-anchor="end">${nf(hi - .1, 2)} °C</text></svg>${ci.ov && ci.ov.src === 'temp' ? `<p class="tiny">Gestrichelt: Hilfslinie und geschätzter Eisprung (Tag ${ci.ov.day}).</p>` : '<p class="tiny">Noch kein eindeutiger Anstieg (3 Tage über den 6 davor).</p>'}`;
+}
+function cycShare(d) {
+  const ci = cycInfo(d); if (!ci) return;
+  const txt = FIT.CYC.share[ci.ph];
+  openSheet(`<h2>💬 Deinem Umfeld Bescheid geben</h2><p class="mute">Ein Satz reicht. Du kannst ihn anpassen und dann teilen.</p><textarea class="inp" id="shTx" rows="5">${esc(txt)}</textarea><button class="btn" id="shGo" style="margin-top:10px">Teilen</button>`);
+  $('#shGo').onclick = async () => { const t = $('#shTx').value.trim(); try { if (navigator.share) { await navigator.share({ text: t }); closeSheet(); return; } } catch (e) { if (e && e.name === 'AbortError') return; } try { await navigator.clipboard.writeText(t); toast('Kopiert'); closeSheet(); } catch (e) { toast('Text markieren und kopieren'); } };
+}
 function renderBalance() {
   const d = today(), ci = cycInfo(d);
   if (!ci) {
-    $('#cycCard').innerHTML = `<h2>🌸 Zyklus</h2><p class="mute">Mit Hormonspirale gibt es meist keine Blutung, aber viele spüren trotzdem einen Rhythmus in Stimmung, Energie und Körper. Die App schätzt ihn und lernt aus deinen Check-ins.</p>
-    <p>Wähl einen Tag, der sich wie ein Neustart angefühlt hat, z. B. nach ein paar sensiblen Tagen mit Brustspannen oder Unterleibsziehen. Wenn du unsicher bist: nimm heute. Du kannst es jederzeit korrigieren.</p>
-    <div class="row" style="flex-wrap:nowrap;margin-top:10px"><input class="inp" type="date" id="cycD" value="${d}" style="flex:1" aria-label="Zyklusbeginn"><button class="btn sm" id="cycSet" style="width:auto">Als Tag 1</button></div>`;
+    $('#cycCard').innerHTML = `<h2>🌸 Dein Zyklus</h2><p class="mute">Mit Hormonspirale bleibt die Blutung oft aus, aber viele spüren trotzdem einen Rhythmus in Stimmung, Energie und Körper. Die App schätzt ihn aus mehreren Zeichen und wird mit jedem Check-in genauer.</p>
+    <h3 style="margin-top:12px">Womit fangen wir an?</h3>
+    <div style="display:grid;gap:8px;margin-top:8px">
+     <button class="gutb" data-cycfirst="sp"><i style="background:var(--rose2);border-color:var(--rose2)">🩸</i><span><b>Ich hatte zuletzt eine Schmierblutung</b><span class="tiny">Datum wählen, das ist dann Tag 1</span></span></button>
+     <button class="gutb" data-cycfirst="pms"><i style="background:var(--lav2);border-color:var(--lav2)">🫶</i><span><b>Ich hatte vor Kurzem sensible Tage</b><span class="tiny">z. B. Brustspannen, Heißhunger, dünnhäutig. Der Tag danach ist Tag 1</span></span></button>
+     <button class="gutb" data-cycfirst="now"><i style="background:var(--acc2);border-color:var(--acc2)">🌱</i><span><b>Keine Ahnung, einfach heute starten</b><span class="tiny">Die App korrigiert sich mit deinen Zeichen</span></span></button></div>
+    <div class="row hide" id="cycFirstRow" style="flex-wrap:nowrap;margin-top:12px"><input class="inp" type="date" id="cycD" value="${d}" max="${d}" style="flex:1" aria-label="Tag 1"><button class="btn sm" id="cycSet" style="width:auto">Als Tag 1</button></div>`;
     $('#cycSet').onclick = () => { const v = $('#cycD').value || d; if (v > d) return toast('Bitte ein Datum bis heute'); setCycStart(v); renderAll(); toast('Zyklus eingerichtet 🌸'); };
   } else {
-    const ph = PH[ci.ph]; let bar = '';
-    for (let i = 1; i <= ci.L; i++) bar += `<i class="${i === ci.day ? 't' : ''}" style="background:${PH[phaseOf(i, ci.L)].c}"></i>`;
-    const c = chk(d), mismatch = c && c.mood <= 2 && (c.body || []).some(b => ['brust', 'bauch'].includes(b)) && (ci.ph === 'follikel' || ci.ph === 'eisprung');
-    $('#cycCard').innerHTML = `<div class="phase"><div class="ico" style="background:${ph.c}40">${ph.ico}</div><div><div class="tiny">Tag ${ci.day} von ca. ${ci.L} · geschätzt</div><h2>${ph.n}</h2></div></div>
+    const ph = PH[ci.ph], sug = cycSuggest(d), fc = cycForecast(d), nextSens = fc.find(x => x.ph === 'spaet');
+    let bar = ''; for (let i = 1; i <= ci.L; i++) bar += `<i class="${i === ci.day ? 't' : ''}" style="background:${PH[phaseAt(i, ci.L, ci.ovDay, ci.pl)].c}"></i>`;
+    const lg = cycLog(d);
+    $('#cycCard').innerHTML = `<div class="phase"><div class="ico" style="background:${ph.c}40">${ph.ico}</div><div style="flex:1"><div class="tiny">Tag ${ci.day} von ca. ${ci.L}${ci.pred ? ' · fortgeschrieben' : ''}</div><h2>${ph.n}</h2><div class="tiny">${confDots(ci.conf)} ${CONF_TXT[ci.conf]}</div></div></div>
     <p class="mute">${esc(ph.d)}</p>
-    <div class="cyc" style="--n:${ci.L}">${bar}</div><div class="cyclbl"><span>Tag 1</span><span>Tag ${ci.L}</span></div>
-    <div class="tipg"><div><b>Bewegung</b>${esc(ph.move)}</div><div><b>Essen</b>${esc(ph.food)}</div><div><b>Miteinander</b>${esc(ph.social)}</div></div>
-    ${mismatch ? `<div class="banner">Deine Einträge passen gerade eher zu einem Neustart. Fühlt sich heute wie Tag 1 an?</div>` : ''}
-    <div class="two" style="margin-top:12px"><button class="btn ghost sm" data-cycnow>Heute ist Tag 1</button><button class="btn ghost sm" data-cycset>Datum ändern</button></div>
-    <p class="tiny" style="margin-top:8px">Mit Spirale ist das eine Schätzung aus deinen Einträgen, kein medizinischer Befund. Zykluslänge: ${ci.L} Tage${S.set.cycStarts.length > 1 ? ' (aus deinen Markierungen)' : ''}.</p>`;
+    ${sug ? `<div class="banner" style="margin:10px 0"><b>${esc(sug.t)}</b><div class="two" style="margin-top:8px"><button class="btn sm" data-cycstart="${sug.d}">Ja, Tag 1 ab ${dShort(sug.d)}</button><button class="btn ghost sm" data-cycno>Nein</button></div></div>` : ''}
+    <div class="cyc" style="--n:${ci.L}">${bar}</div><div class="cyclbl"><span>Tag 1</span>${ci.ov ? `<span>Eisprung ≈ Tag ${ci.ov.day}</span>` : ''}<span>Tag ${ci.L}</span></div>
+    ${fcHTML(d)}
+    ${nextSens && dayNum(nextSens.d) - dayNum(d) <= 4 ? `<div class="banner" style="margin-top:10px">🫶 Sensible Tage voraussichtlich ab ${WDL[wd(nextSens.d)]}. Plane Puffer ein, erledige Meal Prep vorher und gönn dir Genuss.</div>` : ''}
+    <h3 style="margin-top:14px">Heute für dich</h3>${cycTipsHTML(d, ci)}
+    <h3 style="margin-top:14px">Zeichen heute</h3>
+    <div class="row" style="margin-top:6px">${(lg.sp || 0) >= 1 ? '<span class="pill">🩸 Schmierblutung</span>' : ''}${lg.cm ? `<span class="pill">💧 ${esc((FIT.CYC.cm.find(x => x[0] === lg.cm) || [, ''])[1])}</span>` : ''}${lg.lib ? `<span class="pill">💗 Lust: ${esc((FIT.CYC.lib.find(x => x[0] === lg.lib) || [, ''])[1])}</span>` : ''}${lg.bbt ? `<span class="pill">🌡️ ${nf(lg.bbt, 2)} °C</span>` : ''}${!Object.keys(lg).length ? '<span class="tiny">Noch nichts eingetragen.</span>' : ''}</div>
+    <div class="two" style="margin-top:10px"><button class="btn sm" data-calday="${d}">Zeichen eintragen</button><button class="btn ghost sm" data-cycshare>💬 Umfeld informieren</button></div>
+    <div class="two" style="margin-top:8px"><button class="btn ghost sm" data-cycnow>Heute ist Tag 1</button><button class="btn ghost sm" data-cycset>Tag 1 ändern</button></div>
+    <details style="margin-top:12px"><summary class="tiny" style="cursor:pointer;padding:6px 0">Woran die App das festmacht</summary><ul style="margin:4px 0 0;padding-left:18px">${ci.why.map(w => `<li style="font-size:14px">${esc(w)}</li>`).join('')}</ul><p class="tiny" style="margin-top:6px">Genauer wird es mit: Neustart markieren, wenn er sich zeigt, Temperatur morgens (freiwillig), klarer Schleim, Mittelschmerz im Check-in.</p></details>
+    <details><summary class="tiny" style="cursor:pointer;padding:6px 0">Wissen: Zyklus mit Hormonspirale</summary>${FIT.CYC.info.map(([t, x]) => `<p style="font-size:14px;margin:8px 0 0"><b>${esc(t)}.</b> ${esc(x)}</p>`).join('')}</details>`;
   }
-  // Muster
-  const pt = cycPattern(), rows = Object.keys(PH).filter(k => pt.by[k] && pt.by[k].n);
-  $('#cycPattern').innerHTML = `<h2>Deine Muster</h2>${pt.n < 10 || !ci ? `<p class="mute">Nach ca. 10 Check-ins siehst du hier, wie Stimmung und Energie mit deinem Zyklus zusammenhängen. Bisher: ${pt.n}.</p>${emoOverTime()}` :
-    `<p class="mute">Durchschnitt aus ${pt.n} Check-ins.</p><ul class="list">${rows.map(k => { const b = pt.by[k], top = Object.entries(b.body).sort((x, y) => y[1] - x[1])[0], te = b.emo && Object.entries(b.emo).sort((x, y) => y[1] - x[1])[0];
-      return `<li><span style="font-size:22px">${PH[k].ico}</span><div class="grow"><b style="font-size:14px">${PH[k].n}</b><div class="tiny">Stimmung ${nf(b.m / b.n)} · Energie ${nf(b.e / b.n)}${top ? ' · oft: ' + esc((FIT.BODY.find(x => x[0] === top[0]) || [, top[0]])[1]) : ''}${te ? ' · ' + esc((FIT.EMO.find(x => x[0] === te[0]) || [, ''])[1]) : ''}</div></div></li>`; }).join('')}</ul>${patternHint(pt)}${emoOverTime()}`}`;
+  safe(renderCycCal, '#cycCal');
+  // Persönliches Profil
+  const pt = cycPattern(), st = cycStats(), rows = Object.keys(PH).filter(k => pt.by[k] && pt.by[k].n);
+  const pbar = (l, v, max, col) => `<div class="pbar"><span>${l}</span><div class="bar ${col}"><i style="width:${clamp(v / max, 0, 1) * 100}%"></i></div><b>${nf(v)}</b></div>`;
+  $('#cycPattern').innerHTML = `<h2>Dein Zyklus-Profil</h2>${!ci ? '<p class="mute">Erscheint, sobald dein Zyklus eingerichtet ist.</p>' : `
+   <div class="stats"><div class="stat"><b>${st.n ? st.L : '–'}</b><span>Tage Ø Länge</span></div><div class="stat"><b>${st.n ? (st.min === st.max ? st.min : st.min + '–' + st.max) : '–'}</b><span>Spanne</span></div><div class="stat"><b>${st.plLearned ? '~' + st.pl : '–'}</b><span>sensible Tage</span></div></div>
+   <p class="tiny">${st.n ? `Aus ${st.n + 1} markierten Neustarts.` : 'Nach zwei markierten Neustarts siehst du hier deine Zykluslänge.'} ${st.plLearned ? `Deine sensiblen Tage beginnen meist ca. ${st.pl} Tage vor dem Neustart.` : 'Deine sensiblen Tage lernt die App aus den Check-ins vor einem Neustart.'}</p>
+   ${pt.n < 10 ? `<p class="mute" style="margin-top:10px">Nach ca. 10 Check-ins siehst du, wie Stimmung und Energie mit deinem Zyklus zusammenhängen. Bisher: ${pt.n}.</p>` :
+    `<p class="mute" style="margin-top:10px">Stimmung und Energie je Phase (1–5), aus ${pt.n} Check-ins.</p>${rows.map(k => { const b = pt.by[k], top = Object.entries(b.body).sort((x, y) => y[1] - x[1]).slice(0, 2), te = b.emo && Object.entries(b.emo).sort((x, y) => y[1] - x[1])[0];
+      return `<div style="margin-top:12px"><b style="font-size:14px">${PH[k].ico} ${PH[k].n}</b> <span class="tiny">${b.n} Tage</span>${pbar('Stimmung', b.m / b.n, 5, 'lav')}${pbar('Energie', b.e / b.n, 5, '')}${top.length || te ? `<div class="tiny" style="margin-top:4px">Oft: ${[...top.map(t => (FIT.BODY.find(x => x[0] === t[0]) || [, t[0]])[1]), ...(te ? [(FIT.EMO.find(x => x[0] === te[0]) || [, ''])[1]] : [])].map(esc).join(' · ')}</div>` : ''}</div>`; }).join('')}${patternHint(pt)}`}
+   ${bbtSVG(ci, d)}`}${emoOverTime()}`;
   // Tagebuch
   const days = Object.keys(S.jr).sort().reverse().slice(0, 7), ld = lowDays(d);
   $('#journalCard').innerHTML = `<div class="row sb"><h2>📖 Gefühle-Tagebuch</h2><button class="btn sm" data-journal>Neuer Eintrag</button></div>
@@ -1379,7 +1559,7 @@ function renderProfil() {
   <p><b>Genuss:</b> ${Math.round(S.set.genuss * 100)} % der Wochenkalorien. Kein Verbot, keine Warnung.</p>
   <p><b>Training:</b> 3 Einheiten im Wechsel (Po & Beine, Rücken & Haltung, Ganzkörper & Po). Schaffst du in allen Sätzen das obere Ende, steigt das Gewicht. Steht eine Übung 3 Einheiten, gibt es einen Plateau-Hinweis. Keine Adduktoren-Maschine, keine weiten Ausfallschritte, kein Springen, um die Leiste zu schonen. Beim Drücken ausatmen.</p>
   <p><b>Intensität automatisch:</b> Aufbauphase und Energie-Hoch: Rekorde erlaubt. Zweite Hälfte: Gewichte halten. Sensible und ruhige Tage, wenig Energie oder Prüfungszeit: leichte Variante (ein Satz weniger, keine Steigerung) oder eine ruhige Einheit.</p>
-  <p><b>Zyklus mit Hormonspirale:</b> Ohne Blutung lässt sich der Zyklus nicht sicher bestimmen. Die App schätzt ihn aus dem Tag, den du als Tag 1 markierst, und lernt aus deinen Check-ins. Viele Frauen mit Hormonspirale haben weiterhin einen Eisprung und spüren hormonelle Schwankungen, andere kaum. Bei Beschwerden: Frauenärztin.</p>
+  <p><b>Zyklus mit Hormonspirale:</b> Ohne Blutung lässt sich der Zyklus nicht sicher bestimmen. Die App kombiniert markierte Neustarts, Schmierblutungen, Temperatur (3 Tage über den 6 davor), klaren Schleim, Mittelschmerz und deine sensiblen Tage aus den Check-ins. Die Länge lernt sie aus deinen Markierungen, die sensiblen Tage aus den Tagen vor einem Neustart. Wie sicher die Schätzung ist, zeigen die drei Punkte. Keine Verhütungs-App, keine Diagnose. Bei Beschwerden: Frauenärztin.</p>
   <p><b>Schlaf & Schritte:</b> Eine Web-App kann Apple Health nicht auslesen. Darum trägst du beides kurz im Check-in ein.</p>
   <p><b>Tagebuch & Stimmung:</b> Ersetzt keine Therapie. Sind viele Tage hintereinander schwer, zeigt die App Hilfsangebote.</p>
   <p class="tiny">App-Version ${VERSION}.</p></div>`;
@@ -1491,7 +1671,7 @@ function renderAll() {
 }
 window.addEventListener('hashchange', go);
 $('#menuBtn').onclick = () => { location.hash = route === 'profil' ? '#heute' : '#profil'; };
-const SEL = ['start', 'resume', 'skip', 'other', 'go', 'dayclose', 'dayopen', 'water', 'techsheet', 'gapadd', 'planpick', 'planweek', 'shop', 'prepdone', 'revok', 'editex', 'addex', 'delwo', 'food', 'fedit', 'cat', 'reccat', 'quickfood', 'exsel', 'delwt', 'delfest', 'delper', 'delph', 'jump', 'rest', 'checkin', 'journal', 'breath', 'relax', 'calm', 'alltag', 'actx', 'cycnow', 'cycset', 'meas', 'col', 'wave'].map(k => `[data-${k}]`).join(',');
+const SEL = ['start', 'resume', 'skip', 'other', 'go', 'dayclose', 'dayopen', 'water', 'techsheet', 'gapadd', 'planpick', 'planweek', 'shop', 'prepdone', 'revok', 'editex', 'addex', 'delwo', 'food', 'fedit', 'cat', 'reccat', 'quickfood', 'exsel', 'delwt', 'delfest', 'delper', 'delph', 'jump', 'rest', 'checkin', 'journal', 'breath', 'relax', 'calm', 'alltag', 'actx', 'cycnow', 'cycset', 'meas', 'col', 'wave', 'calday', 'calnav', 'cycfirst', 'cycstart', 'cycno', 'cycshare'].map(k => `[data-${k}]`).join(',');
 document.addEventListener('click', e => {
   if (e.target.closest('#player')) return;
   const t = e.target.closest(SEL); if (!t) return;
@@ -1511,9 +1691,15 @@ document.addEventListener('click', e => {
   if (ds.alltag != null) { S.alltag[d] = (S.alltag[d] || 0) + 1; save(); checkMs(); toast('Stark! Jede kleine Bewegung zählt.'); return renderAll(); }
   if (ds.actx) { alltagSel = ds.actx; return renderAlltagCard(); }
   if (ds.cycnow != null) { setCycStart(d); renderAll(); return toast('Neuer Zyklus ab heute 🌸'); }
-  if (ds.cycset != null) { const ci = cycInfo(d); openSheet(`<h2>Zyklusbeginn ändern</h2><p class="mute">Welcher Tag war Tag 1?</p><input class="inp" type="date" id="cyD2" value="${ci ? ci.start : d}"><button class="btn" id="cyOk" style="margin-top:12px">Speichern</button>${S.set.cycStarts.length > 1 ? `<p class="tiny" style="margin-top:10px">Bisher markiert: ${S.set.cycStarts.map(dShort).join(', ')}</p>` : ''}`); $('#cyOk').onclick = () => { const v = $('#cyD2').value; if (!v || v > d) return toast('Bitte ein Datum bis heute'); if (ci) S.set.cycStarts = S.set.cycStarts.filter(x => x !== ci.start); setCycStart(v); closeSheet(); renderAll(); toast('Gespeichert'); }; return; }
+  if (ds.cycset != null) { const ci = cycInfo(d); openSheet(`<h2>Zyklusbeginn ändern</h2><p class="mute">Welcher Tag war Tag 1?</p><input class="inp" type="date" id="cyD2" value="${starts().filter(x => x <= d).pop() || d}" max="${d}"><button class="btn" id="cyOk" style="margin-top:12px">Speichern</button>${S.set.cycStarts.length > 1 ? `<p class="tiny" style="margin-top:10px">Bisher markiert: ${S.set.cycStarts.map(dShort).join(', ')}</p>` : ''}`); $('#cyOk').onclick = () => { const v = $('#cyD2').value; if (!v || v > d) return toast('Bitte ein Datum bis heute'); const real = starts().filter(x => x <= d).pop(); if (real) S.set.cycStarts = S.set.cycStarts.filter(x => x !== real); setCycStart(v); closeSheet(); renderAll(); toast('Gespeichert'); }; return; }
   if (ds.meas != null) return measSheet();
   if (ds.wave != null) return waveStart(ds.wave || null);
+  if (ds.calday) return cycDaySheet(ds.calday);
+  if (ds.calnav) { const m0 = calM || d.slice(0, 7) + '-01', y = +m0.slice(0, 4), mo = +m0.slice(5, 7) - 1 + +ds.calnav, dt0 = new Date(Date.UTC(y, mo, 1)); calM = dt0.getUTCFullYear() + '-' + pad2(dt0.getUTCMonth() + 1) + '-01'; return renderCycCal(); }
+  if (ds.cycfirst) { if (ds.cycfirst === 'now') { setCycStart(d); renderAll(); return toast('Zyklus eingerichtet 🌸'); } $('#cycFirstRow').classList.remove('hide'); $('#cycD').value = addD(d, ds.cycfirst === 'pms' ? -3 : -7); $('#cycD').focus(); return; }
+  if (ds.cycstart) { setCycStart(ds.cycstart); renderAll(); return toast('Neuer Zyklus ab ' + dShort(ds.cycstart) + ' 🌸'); }
+  if (ds.cycno != null) { dayRec(d).cycno = 1; save(); return renderAll(); }
+  if (ds.cycshare != null) return cycShare(d);
   if (ds.col) { const [k, c] = ds.col.split('|'); S.set[k] = c; applyTheme(); save(); return renderAll(); }
   if (ds.water) { const was = S.water[d] || 0, g = waterGoal(d); S.water[d] = Math.max(0, was + +ds.water); save(); renderAll(); if (was < g && S.water[d] >= g) { toast('💧 Wasserziel erreicht'); checkMs(); } return; }
   if (ds.dayclose != null) { const x = ds.d || d, ev = dayEval(x); dayRec(x).closed = 1; save(); renderAll(); toast(ev.ok ? 'Rund um dein Ziel 💛' : 'Tag abgeschlossen'); return; }
@@ -1579,5 +1765,5 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 }
 setInterval(() => { if (today() !== lastDay) { const was = lastDay; lastDay = today(); if (fDate === was) { fDate = today(); fToday = true; } renderAll(); } }, 60000);
 window.__fitBooted = true;
-window.__fit = { get S() { return S; }, planFor, mode, cycInfo, weekFood, dayEval, shopList, renderAll, phaseOf, kcalInfo, waterGoal };
+window.__fit = { get S() { return S; }, planFor, mode, cycInfo, cycStats, cycSuggest, cycForecast, ovIn, weekFood, dayEval, shopList, renderAll, phaseOf, kcalInfo, waterGoal };
 })();
