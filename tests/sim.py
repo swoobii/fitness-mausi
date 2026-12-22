@@ -349,7 +349,7 @@ async def main():
         await pg.goto(URL + '#training'); await pg.wait_for_timeout(60)
         await pg.locator('details.sess').first.evaluate('e=>e.open=true')
         await pg.locator('[data-techsheet]').first.click(); await pg.wait_for_timeout(500)
-        ok('Technik-Animation läuft', await pg.evaluate("document.querySelectorAll('#sheetHost svg[data-anim] line').length>5"))
+        ok('Technik-Animation läuft', await pg.evaluate("document.querySelectorAll('#sheetHost svg[data-anim] path').length>10"))
         await close_sheet(pg)
         # Atemübung läuft
         await pg.goto(URL + '#balance'); await pg.wait_for_timeout(60)
@@ -421,7 +421,9 @@ async def main():
         # Figuren mit Körper und Kleidung
         await pg.goto(URL + '#training'); await pg.wait_for_timeout(60)
         await pg.locator('details.sess').first.evaluate('e=>e.open=true'); await pg.locator('[data-techsheet]').first.click(); await pg.wait_for_timeout(400)
-        ok('Figur mit Kleidung (Shirt, Haut, Shorts)', await pg.evaluate("['.fs','.fk','.fp'].every(c=>document.querySelector('#sheetHost svg[data-anim] '+c))"))
+        ok('Trainerin mit Kleidung, Schatten und arbeitenden Muskeln', await pg.evaluate("['.fsf','.fkf','.fpf','.fh','.mus','ellipse[fill^=\"url\"]'].every(c=>document.querySelector('#sheetHost svg[data-anim] '+c))"))
+        ok('Video-Knopf mit YouTube-Suche', 'search_query=' in (await pg.evaluate("(document.querySelector('#sheetHost a[href^=\"https://www.youtube.com/results\"]')||{}).href||''")))
+        ok('Anzeige „arbeitet:“ unter der Animation', 'arbeitet' in await pg.evaluate("document.querySelector('#sheetHost .tech .lbl').textContent"))
         await close_sheet(pg)
         await all_tabs(pg, 'neu-19.12')
         # Kleine Bildschirme

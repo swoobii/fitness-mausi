@@ -484,3 +484,15 @@ FIT.CYC = {
     ['Wichtig', 'Die App ist keine Verhütungs-App und keine Diagnose. Sie hilft dir, deinen Rhythmus zu verstehen und den Alltag daran anzupassen.']
   ]
 };
+
+/* Videos mit echten Trainerinnen: Knopf öffnet eine YouTube-Suche (braucht Internet, Inhalte stammen von YouTube). */
+FIT.VIDEO = {
+  hipthrust: 'Hip Thrust Maschine richtige Ausführung Frau', rdl: 'Rumänisches Kreuzheben Kurzhantel richtige Ausführung Frau', legpress: 'Beinpresse Füße hoch Po Ausführung',
+  abduct: 'Abduktoren Maschine nach vorne gelehnt Po Ausführung', legcurl: 'Beinbeuger sitzend richtige Ausführung', deadbug: 'Dead Bug Übung richtige Ausführung',
+  latpull: 'Latzug richtige Ausführung Frau', row: 'Rudern Kabel sitzend richtige Ausführung', shpress: 'Schulterdrücken Kurzhantel sitzend Ausführung Frau',
+  chest: 'Brustpresse Maschine richtige Ausführung', facepull: 'Face Pulls richtige Ausführung', kickback: 'Glute Kickback Kabel richtige Ausführung Frau',
+  curl: 'Bizeps Curl Kabel richtige Ausführung', pushdown: 'Trizepsdrücken Kabel richtige Ausführung', pallof: 'Pallof Press richtige Ausführung',
+  goblet: 'Goblet Squat auf Box richtige Ausführung Frau', stepup: 'Step Ups Po Ausführung Frau Kurzhantel', bstance: 'B Stance Hip Thrust Ausführung',
+  hyperglute: 'Hyperextension Po Fokus Ausführung Frau', dbrow: 'Kurzhantelrudern einarmig Bank Ausführung', plank: 'Unterarmstütz richtige Ausführung',
+  finisher: 'Glute Bridge halten Ausführung', bridge: 'Glute Bridge richtige Ausführung', birddog: 'Bird Dog Übung Ausführung', catcow: 'Katze Kuh Übung Ausführung'
+};

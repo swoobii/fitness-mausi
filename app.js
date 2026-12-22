@@ -1,7 +1,7 @@
 /* Sarahs Fitness-App · Logik. Daten liegen nur auf diesem Gerät (localStorage, Fotos in IndexedDB). */
 (() => {
 'use strict';
-const VERSION = '2026-12-22.2';
+const VERSION = '2026-12-22.3';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1128,7 +1128,13 @@ function techHTML(id, extraTip) {
   return `<div class="tech">${window.FITANIM && FITANIM.has(Tt.anim) ? `<svg viewBox="0 0 160 116" data-anim="${Tt.anim}" role="img" aria-label="Animation der Bewegung"></svg><div class="lbl">&nbsp;</div>` : ''}
   <b style="font-size:14px">So geht's</b><ol>${Tt.how.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
   ${Tt.err && Tt.err.length ? `<b style="font-size:14px">Typische Fehler</b><ul>${Tt.err.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
-  ${extraTip ? `<p class="tiny" style="margin-top:6px">💡 ${esc(extraTip)}</p>` : ''}</div>`;
+  ${extraTip ? `<p class="tiny" style="margin-top:6px">💡 ${esc(extraTip)}</p>` : ''}${videoBtn(id)}</div>`;
+}
+/* Echte Trainerinnen: YouTube-Suche (Link, keine eingebetteten Fremdinhalte) */
+function videoBtn(id) {
+  const q = FIT.VIDEO[id] || ((findEx(id) || {}).n || '').replace(/ \(.*\)$/, '') + ' richtige Ausführung';
+  if (!q.trim()) return '';
+  return `<a class="btn ghost sm" style="margin-top:10px;width:100%;display:flex;justify-content:center;gap:8px;text-decoration:none" href="https://www.youtube.com/results?search_query=${encodeURIComponent(q)}" target="_blank" rel="noopener">🎥 Video mit echter Trainerin ansehen</a><p class="tiny" style="text-align:center;margin-top:4px">Öffnet YouTube, braucht Internet.</p>`;
 }
 function mountAnims(root) { if (!window.FITANIM) return; (root || document).querySelectorAll('svg[data-anim]:not([data-on])').forEach(svg => { svg.dataset.on = 1; FITANIM.play(svg, svg.dataset.anim, svg.nextElementSibling); }); }
 function techSheet(k, id) { const e = sessEx(k).find(x => x.id === id); if (!e) return; openSheet(`<h2>${esc(e.n)}</h2><p class="mute">${FIT.SESSIONS[k].name}</p>${techHTML(id, [e.tip, e.lg && 'Falls die Leiste zwickt: ' + e.lg.replace(/^Leiste: /, '')].filter(Boolean).join(' '))}`); mountAnims($('#sheetHost')); }

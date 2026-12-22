@@ -63,6 +63,14 @@ Besondere Ereignisse: Woche 5 krank (Di–So), Urlaub 25.–31.1., Prüfungsphas
 - Pausentimer und Atemübung: Ton/Vibration (iOS spielt Töne nur bei aktivem Bildschirm)
 - Foto aus Kamera/Mediathek, Sicherung über das Teilen-Menü (iCloud Drive)
 
+## Trainerin & Videos (22.12.2026, Version 2026-12-22.3)
+
+Animationen neu gezeichnet: Trainerin mit Körperform (Brust, Taille, Po), Sport-BH, Leggings, Sneakern, Pferdeschwanz, Schatten, richtigen Geräten (Kurzhanteln, Bank, Seilzug) und leuchtenden Muskeln, die gerade arbeiten, mit Anzeige „arbeitet: …“ und Wiederholungszähler. Echte Menschen: keine fremden Fotos/Videos im öffentlichen Repo (nicht lizenzfrei); stattdessen je Übung ein Link „Video mit echter Trainerin ansehen“ (YouTube-Suche).
+
+Neue Prüfungen: Trainerin mit Kleidung, Schatten und Muskeln; Anzeige „arbeitet“; Video-Knopf mit YouTube-Suche; Technik-Animation zeichnet Flächen.
+
+Gesamtsimulation: **374 bestanden, 0 fehlgeschlagen, 0 JavaScript-Fehler.** Zyklus-Test: **31 bestanden, 0 fehlgeschlagen.**
+
 ## Sommer-Programm (22.12.2026, Version 2026-12-22.2)
 
 Neuer Trainingsplan „Knackarsch bis zum Sommer“ mit 4 Blöcken (Fundament W1–6, Kraft W7–14, Formen W15–23, Feinschliff W24–28, danach Halten). Neue Prüfungen in `tests/sim.py`:
