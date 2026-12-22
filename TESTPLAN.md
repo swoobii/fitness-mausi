@@ -63,6 +63,16 @@ Besondere Ereignisse: Woche 5 krank (Di–So), Urlaub 25.–31.1., Prüfungsphas
 - Pausentimer und Atemübung: Ton/Vibration (iOS spielt Töne nur bei aktivem Bildschirm)
 - Foto aus Kamera/Mediathek, Sicherung über das Teilen-Menü (iCloud Drive)
 
+## Schlichter, Essen wie /fitness, Alternativen, Home-Workouts (23.12.2026, Version 2026-12-23.1)
+Ergebnis: sim.py 387 bestanden / 0 fehlgeschlagen / 0 JS-Fehler · zyklus.py 31 / 0 / 0.
+- Essen: Eintragen-Blatt (Gerichte/Zutaten, Suche, Kategorien, Ablage mit Mengen), Beilagen-Vorschlag nach Hauptgericht, Schnellwahl, Woche als Tabs.
+- Gerichte-Katalog ohne Laktose und Zitrus (Prüfung über Namen und Bestandteile), mehr als 200 Gerichte.
+- Kalorien ausgeblendet gilt auch im Eintragen-Blatt und in der Schnellwahl.
+- Jede Studio-Übung hat eine Alternative mit Anleitung; keine Ausfallschritte, Sprünge, Adduktoren, kein breiter Stand (auch Home).
+- Alternative in der Liste für heute wählen → Liste und Player zeigen sie; im Player zurück zum Original tauschbar.
+- Home-Workout starten, alle Sätze, speichern → Typ „home“, zählt als Kraft, Po-Sätze der Woche steigen.
+- Tabs in Training, Balance, Verlauf: Invarianten werden für jeden Tab geprüft.
+
 ## Trainerin & Videos (22.12.2026, Version 2026-12-22.3)
 
 Animationen neu gezeichnet: Trainerin mit Körperform (Brust, Taille, Po), Sport-BH, Leggings, Sneakern, Pferdeschwanz, Schatten, richtigen Geräten (Kurzhanteln, Bank, Seilzug) und leuchtenden Muskeln, die gerade arbeiten, mit Anzeige „arbeitet: …“ und Wiederholungszähler. Echte Menschen: keine fremden Fotos/Videos im öffentlichen Repo (nicht lizenzfrei); stattdessen je Übung ein Link „Video mit echter Trainerin ansehen“ (YouTube-Suche).
