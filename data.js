@@ -46,45 +46,63 @@ FIT.PERIODS = [
    lo–hi = Wiederholungsbereich. Doppelte Progression: erst in ALLEN Sätzen hi schaffen, dann Gewicht + inc.
    w = Startvorschlag; in der ersten Einheit übernimmt die App, was Sarah wirklich nimmt.
    lg = Hinweis, falls die Leiste zwickt. Keine Adduktoren-Maschine, keine weiten Ausfallschritte, kein Springen. */
+/* Sommer-Programm „Knackarsch bis zum Sommer“: Po-Fokus, der Rest des Körpers wird jede Woche mittrainiert.
+   4 Blöcke bis Sommeranfang. bl = Sätze/Wiederholungen je Block, blocks = in welchen Blöcken die Übung dabei ist.
+   g = zählt als Po-Satz (1 = direkt, 0,5 = teilweise), up = Oberkörper/Rumpf.
+   Leiste: keine Adduktoren-Maschine, kein breiter Stand, keine weiten oder seitlichen Ausfallschritte, kein Springen. */
+FIT.SUMMER = {
+  date: '2027-06-21',
+  blocks: [
+    { n: 1, from: 1, to: 6, t: 'Fundament', d: 'Technik sauber, den Po spüren lernen, Startgewichte finden.', g: [16, 22], up: [18, 26] },
+    { n: 2, from: 7, to: 14, t: 'Kraft', d: 'Schwerer werden: Hip Thrust mit 4 Sätzen à 6–10. Kraft ist die Basis für die Form.', g: [18, 24], up: [20, 28] },
+    { n: 3, from: 15, to: 23, t: 'Formen', d: 'Mehr Po-Volumen, B-Stance Hip Thrust und Finisher. Jetzt entsteht die Form.', g: [22, 28], up: [20, 28] },
+    { n: 4, from: 24, to: 28, t: 'Feinschliff', d: 'Kraft halten, etwas weniger Volumen (ohne B-Stance), frisch und straff in den Sommer.', g: [16, 22], up: [20, 28] },
+    { n: 5, from: 29, to: 999, t: 'Halten', d: 'Sommer genießen: 2–3 Einheiten pro Woche halten die Form.', g: [12, 20], up: [14, 28] }
+  ]
+};
 FIT.SESSIONS = {
   a: {
-    name: 'Po & Beine', sub: 'Po · Beine · Rumpf', color: '#3fb8af', ico: '🦵',
-    warm: ['5 Min. Crosstrainer oder Laufband zügig gehen', '10 × Hüftbrücke am Boden', '8 × Katze-Kuh'],
+    name: 'Po-Kraft', sub: 'Hip Thrust schwer · Beine · Rumpf', color: '#3fb8af', ico: '🍑',
+    warm: ['5 Min. Crosstrainer oder Laufband zügig gehen', '15 × Hüftbrücke am Boden, oben 2 Sek. halten', '10 × seitliche Schritte mit Mini-Band je Richtung (klein, hüftbreit)', '1–2 leichte Sätze Hip Thrust'],
     ex: [
-      { id: 'hipthrust', n: 'Hip Thrust (Maschine oder Langhantel mit Polster)', s: 3, lo: 8, hi: 12, w: 30, inc: 5, rest: 90, kind: 'w', main: 1 },
-      { id: 'legpress', n: 'Beinpresse, Füße hüftbreit', s: 3, lo: 10, hi: 12, w: 50, inc: 5, rest: 90, kind: 'w', main: 1, lg: 'Leiste: nur bis Knie ca. 90°, Gewicht 20 % leichter, beim Drücken ausatmen.' },
-      { id: 'rdl', n: 'Rumänisches Kreuzheben mit Kurzhanteln', s: 3, lo: 10, hi: 12, w: 8, inc: 2, rest: 90, kind: 'w', tip: 'Gewicht je Hand. Nur so tief, wie der Rücken gerade bleibt.' },
-      { id: 'abduct', n: 'Abduktoren-Maschine (Beine nach außen)', s: 3, lo: 12, hi: 20, w: 30, inc: 5, rest: 60, kind: 'w' },
-      { id: 'legcurl', n: 'Beinbeuger sitzend', s: 3, lo: 10, hi: 15, w: 25, inc: 5, rest: 60, kind: 'w' },
-      { id: 'deadbug', n: 'Dead Bug', s: 3, lo: 8, hi: 12, w: 0, inc: 0, rest: 45, kind: 'bw', tip: 'Wiederholungen je Seite.' }
+      { id: 'hipthrust', n: 'Hip Thrust (Maschine oder Langhantel mit Polster)', s: 3, lo: 8, hi: 12, w: 30, inc: 5, rest: 120, kind: 'w', main: 1, g: 1, bl: { 2: { s: 4, lo: 6, hi: 10 }, 3: { s: 4, lo: 8, hi: 12 }, 4: { s: 3, lo: 6, hi: 10 } } },
+      { id: 'rdl', n: 'Rumänisches Kreuzheben mit Kurzhanteln', s: 3, lo: 10, hi: 12, w: 8, inc: 2, rest: 90, kind: 'w', g: .5, tip: 'Gewicht je Hand. Nur so tief, wie der Rücken gerade bleibt. Po nach hinten schieben.', bl: { 2: { lo: 8, hi: 10 } } },
+      { id: 'legpress', n: 'Beinpresse, Füße hoch und hüftbreit (Po-Fokus)', s: 3, lo: 10, hi: 12, w: 45, inc: 5, rest: 90, kind: 'w', g: .5, tip: 'Füße oben auf der Platte drückt mehr in den Po. Über die Fersen wegdrücken.', lg: 'Leiste: nur bis Knie ca. 90°, Gewicht 20 % leichter, beim Drücken ausatmen.' },
+      { id: 'abduct', n: 'Abduktoren-Maschine, Oberkörper leicht nach vorn', s: 3, lo: 12, hi: 20, w: 30, inc: 5, rest: 60, kind: 'w', g: 1, tip: 'Leicht nach vorn lehnen trifft den oberen Po besser. Letzter Satz: am Ende 5 kleine Teilbewegungen.', bl: { 3: { s: 4, lo: 15, hi: 25 } } },
+      { id: 'legcurl', n: 'Beinbeuger sitzend', s: 2, lo: 10, hi: 15, w: 25, inc: 5, rest: 60, kind: 'w' },
+      { id: 'deadbug', n: 'Dead Bug', s: 2, lo: 8, hi: 12, w: 0, inc: 0, rest: 45, kind: 'bw', up: 1, tip: 'Wiederholungen je Seite.' }
     ],
     stretch: [['Hüftbeuger sanft im Halbknien', 'je Seite 30 Sek., Leiste nur leicht spüren'], ['Po-Dehnung in Rückenlage (Bein über Knie)', 'je Seite 40 Sek.'], ['Rückseite Oberschenkel im Liegen', 'je Seite 30 Sek.']]
   },
   b: {
-    name: 'Rücken & Haltung', sub: 'Rücken · Schultern · Rumpf', color: '#6b9cf0', ico: '🧘‍♀️',
+    name: 'Oberkörper & Haltung', sub: 'Rücken · Schultern · Arme · Po-Pump', color: '#6b9cf0', ico: '💪',
     warm: ['5 Min. Crosstrainer oder Rudergerät locker', '10 × Schulterkreisen rückwärts', '8 × Bird Dog je Seite'],
     ex: [
-      { id: 'latpull', n: 'Latzug, schulterbreit', s: 3, lo: 8, hi: 12, w: 30, inc: 2.5, rest: 90, kind: 'w', main: 1 },
-      { id: 'row', n: 'Rudern am Kabel sitzend', s: 3, lo: 10, hi: 12, w: 25, inc: 2.5, rest: 75, kind: 'w', main: 1 },
-      { id: 'facepull', n: 'Face Pulls am Seilzug', s: 3, lo: 12, hi: 20, w: 10, inc: 2.5, rest: 60, kind: 'w' },
-      { id: 'hyper', n: 'Rückenstrecker (45°-Bank)', s: 3, lo: 10, hi: 15, w: 0, inc: 0, rest: 60, kind: 'bw' },
-      { id: 'chest', n: 'Brustpresse an der Maschine', s: 3, lo: 10, hi: 12, w: 20, inc: 2.5, rest: 75, kind: 'w' },
-      { id: 'pallof', n: 'Pallof Press am Kabel', s: 3, lo: 10, hi: 12, w: 5, inc: 1.25, rest: 45, kind: 'w', tip: 'Wiederholungen je Seite.' }
+      { id: 'latpull', n: 'Latzug, schulterbreit', s: 3, lo: 8, hi: 12, w: 30, inc: 2.5, rest: 90, kind: 'w', main: 1, up: 1 },
+      { id: 'row', n: 'Rudern am Kabel sitzend', s: 3, lo: 10, hi: 12, w: 25, inc: 2.5, rest: 75, kind: 'w', up: 1 },
+      { id: 'shpress', n: 'Schulterdrücken mit Kurzhanteln, sitzend', s: 3, lo: 8, hi: 12, w: 5, inc: 1, rest: 75, kind: 'w', up: 1, tip: 'Gewicht je Hand.' },
+      { id: 'chest', n: 'Brustpresse an der Maschine', s: 3, lo: 10, hi: 12, w: 20, inc: 2.5, rest: 75, kind: 'w', up: 1 },
+      { id: 'facepull', n: 'Face Pulls am Seilzug', s: 3, lo: 12, hi: 20, w: 10, inc: 2.5, rest: 60, kind: 'w', up: 1 },
+      { id: 'kickback', n: 'Po-Pump: Kickbacks am Kabel', s: 3, lo: 12, hi: 15, w: 5, inc: 1.25, rest: 45, kind: 'w', g: 1, tip: 'Wiederholungen je Seite. Oben 1 Sek. Po anspannen.' },
+      { id: 'curl', n: 'Bizeps-Curls am Kabel', s: 2, lo: 12, hi: 15, w: 10, inc: 2.5, rest: 45, kind: 'w', up: 1, blocks: [2, 3, 4, 5], tip: 'Im Wechsel mit Trizeps (Supersatz) spart Zeit.' },
+      { id: 'pushdown', n: 'Trizepsdrücken am Kabel', s: 2, lo: 12, hi: 15, w: 10, inc: 2.5, rest: 45, kind: 'w', up: 1, blocks: [2, 3, 4, 5] },
+      { id: 'pallof', n: 'Pallof Press am Kabel', s: 2, lo: 10, hi: 12, w: 5, inc: 1.25, rest: 45, kind: 'w', up: 1, tip: 'Wiederholungen je Seite.' }
     ],
     stretch: [['Brustöffner im Türrahmen', '2 × 30 Sek.'], ['Kindhaltung', '60 Sek.'], ['Nacken seitlich dehnen', 'je Seite 20 Sek.']]
   },
   c: {
-    name: 'Ganzkörper & Po', sub: 'Beine · Po · Schultern · Rücken', color: '#a48be8', ico: '✨',
-    warm: ['5 Min. Crosstrainer zügig', '10 × Kniebeuge ohne Gewicht auf eine Box', '8 × Brustwirbel-Rotation je Seite'],
+    name: 'Po-Volumen & Beine', sub: 'Po von allen Seiten · Beine · Rücken', color: '#a48be8', ico: '✨',
+    warm: ['5 Min. Crosstrainer zügig', '10 × Kniebeuge ohne Gewicht auf eine Box', '15 × Hüftbrücke, oben 2 Sek. halten', '8 × Brustwirbel-Rotation je Seite'],
     ex: [
-      { id: 'goblet', n: 'Goblet Squat auf eine Box', s: 3, lo: 8, hi: 12, w: 10, inc: 2, rest: 90, kind: 'w', main: 1, lg: 'Leiste: Stand hüftbreit statt breit, Box etwas höher.' },
-      { id: 'kickback', n: 'Kickbacks am Kabel', s: 3, lo: 12, hi: 15, w: 5, inc: 1.25, rest: 45, kind: 'w', tip: 'Wiederholungen je Seite.' },
-      { id: 'shpress', n: 'Schulterdrücken mit Kurzhanteln, sitzend', s: 3, lo: 8, hi: 12, w: 5, inc: 1, rest: 75, kind: 'w', tip: 'Gewicht je Hand.' },
-      { id: 'dbrow', n: 'Kurzhantelrudern einarmig auf der Bank', s: 3, lo: 10, hi: 12, w: 8, inc: 2, rest: 60, kind: 'w', tip: 'Wiederholungen je Seite.' },
-      { id: 'stepup', n: 'Step-ups auf eine niedrige Box', s: 3, lo: 8, hi: 12, w: 0, inc: 0, rest: 60, kind: 'bw', tip: 'Je Seite. Box höchstens kniehoch.', lg: 'Leiste: heute lieber Hüftbrücke am Boden statt Step-ups.' },
-      { id: 'plank', n: 'Unterarmstütz', s: 3, lo: 20, hi: 45, w: 0, inc: 0, rest: 45, kind: 't' }
+      { id: 'goblet', n: 'Goblet Squat auf eine Box', s: 3, lo: 8, hi: 12, w: 10, inc: 2, rest: 90, kind: 'w', main: 1, g: .5, lg: 'Leiste: Stand hüftbreit statt breit, Box etwas höher.' },
+      { id: 'stepup', n: 'Step-ups auf eine niedrige Box', s: 3, lo: 8, hi: 12, w: 0, inc: 2, rest: 60, kind: 'w', g: 1, tip: 'Je Seite. Box höchstens kniehoch. Gewicht = Kurzhantel je Hand, 0 = ohne. Oberkörper leicht nach vorn, über die Ferse hochdrücken.', lg: 'Leiste: heute lieber Hüftbrücke am Boden statt Step-ups.' },
+      { id: 'bstance', n: 'B-Stance Hip Thrust (ein Bein betont)', s: 3, lo: 10, hi: 12, w: 20, inc: 2.5, rest: 60, kind: 'w', g: 1, blocks: [3], tip: 'Je Seite. Das hintere Bein steht nur leicht mit der Ferse auf, die Arbeit macht das vordere.' },
+      { id: 'hyperglute', n: 'Rückenstrecker mit Po-Fokus (45°-Bank)', s: 3, lo: 12, hi: 15, w: 0, inc: 2.5, rest: 60, kind: 'w', g: 1, tip: 'Oberen Rücken leicht rund, Füße etwas nach außen, Po kräftig anspannen. Gewicht = Scheibe vor der Brust, 0 = ohne.' },
+      { id: 'dbrow', n: 'Kurzhantelrudern einarmig auf der Bank', s: 3, lo: 10, hi: 12, w: 8, inc: 2, rest: 60, kind: 'w', up: 1, tip: 'Wiederholungen je Seite.' },
+      { id: 'plank', n: 'Unterarmstütz', s: 2, lo: 20, hi: 45, w: 0, inc: 0, rest: 45, kind: 't', up: 1 },
+      { id: 'finisher', n: 'Po-Finisher: Hüftbrücke halten', s: 1, lo: 30, hi: 60, w: 0, inc: 0, rest: 0, kind: 't', g: .5, blocks: [3, 4], tip: 'Oben halten und Po so fest wie möglich anspannen, bis es brennt.' }
     ],
-    stretch: [['Katze-Kuh', '8 ruhige Wiederholungen'], ['Liegende Drehdehnung', 'je Seite 40 Sek.'], ['Schulter quer vor der Brust', 'je Seite 30 Sek.']]
+    stretch: [['Katze-Kuh', '8 ruhige Wiederholungen'], ['Liegende Drehdehnung', 'je Seite 40 Sek.'], ['Po-Dehnung im Sitzen (Bein über Knie)', 'je Seite 40 Sek.']]
   }
 };
 FIT.ROTATION = ['a', 'b', 'c'];
@@ -108,6 +126,11 @@ FIT.TECH = {
   shpress: { anim: 'ohp', how: ['Aufrecht sitzen, Lehne fast senkrecht.', 'Hanteln auf Schulterhöhe, Ellbogen leicht vor dem Körper.', 'Nach oben drücken, nicht ganz zusammenführen.', 'Langsam zurück auf Schulterhöhe.'], err: ['Hohlkreuz: Bauch fest, Rücken an die Lehne.'] },
   dbrow: { anim: 'kbrow', how: ['Eine Hand und ein Knie auf der Bank, Rücken gerade.', 'Hantel Richtung Hüfte ziehen, Ellbogen nah am Körper.', 'Langsam ablassen.'], err: ['Oberkörper dreht auf.', 'Ziehen mit dem Bizeps statt mit dem Rücken.'] },
   stepup: { anim: 'stepup', how: ['Ganzen Fuß auf die Box stellen.', 'Über das vordere Bein hochdrücken, hinteres Bein nur nachziehen.', 'Langsam wieder herunter.'], err: ['Vom hinteren Fuß abstoßen.', 'Knie fällt nach innen.'] },
+  bstance: { anim: 'hipthrust', how: ['Wie beim Hip Thrust: Schulterblätter auf die Bank, Polster auf die Hüfte.', 'Ein Fuß vorn fest, der andere eine halbe Fußlänge weiter vorn, nur leicht auf der Ferse.', 'Über die vordere Ferse hochdrücken, oben 1 Sek. Po anspannen.', 'Alle Wiederholungen, dann Seite wechseln.'], err: ['Das hintere Bein drückt mit: es ist nur Stütze.', 'Hohlkreuz oben.'] },
+  hyperglute: { anim: 'hyper', how: ['Polster knapp unter dem Hüftknochen, Füße leicht nach außen gedreht.', 'Oberen Rücken leicht rund lassen, Kinn zur Brust.', 'Aus dem Po hochkommen, bis der Körper eine Linie bildet, oben fest anspannen.', 'Langsam runter.'], err: ['Aus dem unteren Rücken ziehen und überstrecken.', 'Schwung holen.'] },
+  curl: { anim: 'curl', how: ['Aufrecht stehen, Ellbogen nah am Körper.', 'Griff zur Schulter beugen, oben kurz halten.', 'Langsam ablassen.'], err: ['Ellbogen wandern nach vorn.', 'Schwung aus dem Rücken.'] },
+  pushdown: { anim: 'pushdown', how: ['Seil oder Stange am oberen Kabel, Ellbogen fest am Körper.', 'Nach unten strecken, unten kurz halten.', 'Kontrolliert zurück bis ca. 90°.'], err: ['Ellbogen gehen nach vorn.', 'Oberkörper lehnt sich drauf.'] },
+  finisher: { anim: 'bridge', how: ['Rückenlage, Füße hüftbreit nah am Po.', 'Hüfte hoch, bis der Körper von Knie bis Schulter eine Linie ist.', 'Halten und den Po so fest wie möglich anspannen. Ruhig weiteratmen.'], err: ['Hohlkreuz.', 'Luft anhalten.'] },
   plank: { anim: 'plank', how: ['Unterarme unter den Schultern, Körper eine Linie.', 'Po und Bauch leicht anspannen, ruhig weiteratmen.'], err: ['Po hängt durch.', 'Luft anhalten.'] },
   bridge: { anim: 'bridge', how: ['Rückenlage, Füße hüftbreit, Fersen nah am Po.', 'Hüfte heben, oben Po anspannen.', 'Langsam Wirbel für Wirbel ablegen.'], err: ['Hohlkreuz oben.'] },
   birddog: { anim: 'birddog', how: ['Vierfüßlerstand, Hände unter den Schultern.', 'Einen Arm und das gegenüberliegende Bein lang machen.', 'Kurz halten, zurück, Seite wechseln.'], err: ['Becken kippt zur Seite.'] },

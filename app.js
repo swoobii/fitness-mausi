@@ -1,7 +1,7 @@
 /* Sarahs Fitness-App · Logik. Daten liegen nur auf diesem Gerät (localStorage, Fotos in IndexedDB). */
 (() => {
 'use strict';
-const VERSION = '2026-12-22.1';
+const VERSION = '2026-12-22.2';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -49,8 +49,22 @@ function load(o) {
   if (!S.sess) { S.sess = {}; for (const [k, v] of Object.entries(FIT.SESSIONS)) S.sess[k] = v.ex.map(e => JSON.parse(JSON.stringify(e))); }
   for (const k of FIT.ROTATION) { if (!Array.isArray(S.sess[k])) S.sess[k] = FIT.SESSIONS[k].ex.map(e => ({ ...e })); for (const e of S.sess[k]) initProg(e); }
 }
+/* Plan-Version: bei neuem Trainingsplan die Einheiten neu aufbauen, Fortschritt (je Übungs-ID) und eigene Übungen bleiben */
+const PLAN_V = 2;
+function migratePlan() {
+  if ((S.planV || 1) >= PLAN_V) return;
+  for (const k of FIT.ROTATION) {
+    const own = (S.sess[k] || []).filter(e => /^x/.test(e.id));
+    S.sess[k] = [...FIT.SESSIONS[k].ex.map(e => JSON.parse(JSON.stringify(e))), ...own];
+    for (const e of S.sess[k]) initProg(e);
+  }
+  if (S.prog.hyper && S.prog.hyperglute && !S.prog.hyperglute.n) S.prog.hyperglute.t = Math.max(S.prog.hyperglute.t, 12);
+  if (S.onb || S.wo.length) S.newPlan = 1;
+  S.planV = PLAN_V;
+}
 function initProg(e) { if (!S.prog[e.id]) S.prog[e.id] = { w: e.kind === 'w' ? e.w : 0, t: e.lo, st: 0, n: 0 }; }
 try { const raw = localStorage.getItem(KEY); load(raw ? JSON.parse(raw) : null); } catch (e) { load(null); }
+migratePlan();
 const save = () => { CYM.clear(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Speichern fehlgeschlagen: Speicher voll?'); } };
 const dayRec = d => S.day[d] = S.day[d] || {};
 const chk = d => (S.day[d] && S.day[d].chk) || null;
@@ -479,18 +493,42 @@ function shrink(file) {
 }
 async function fillPhotos(root) { for (const el of (root || document).querySelectorAll('img[data-ph]:not([src])')) { try { const v = await IDB.get(el.dataset.ph); if (v) el.src = v; else el.alt = 'Foto fehlt auf diesem Gerät'; } catch (e) { } } }
 
+/* ---------- Sommer-Programm: Blöcke ---------- */
+const summerDate = () => /^\d{4}-\d{2}-\d{2}$/.test(S.set.summer || '') ? S.set.summer : FIT.SUMMER.date;
+function blockOf(d) { const w = Math.max(1, weekNo(d)); return FIT.SUMMER.blocks.find(b => w >= b.from && w <= b.to) || FIT.SUMMER.blocks[FIT.SUMMER.blocks.length - 1]; }
+function effEx(e, d) { const b = blockOf(d).n, o = (e.bl && e.bl[b]) || {}; return { ...e, ...o }; }
+const exActive = (e, d) => !e.blocks || e.blocks.includes(blockOf(d).n);
+const activeEx = (k, d) => sessEx(k).filter(e => exActive(e, d));
+/* Blockwechsel: anderer Wiederholungsbereich → Gewicht einmal anpassen */
+function syncBlock(e, d) {
+  const pr = S.prog[e.id], b = blockOf(d).n; if (!pr) return null;
+  if (pr.blk == null) { pr.blk = b; return null; }
+  if (pr.blk === b) return null;
+  const old = effEx(e, addD(S.set.start, (FIT.SUMMER.blocks.find(x => x.n === pr.blk) || { from: 1 }).from * 7 - 7)), nw = effEx(e, d);
+  pr.blk = b;
+  if (e.kind !== 'w' || !pr.w || nw.lo === old.lo) { pr.t = clamp(pr.t, nw.lo, nw.hi); return null; }
+  pr.w = roundTo(pr.w * (nw.lo < old.lo ? 1.07 : .93), e.inc || 1); pr.t = nw.lo; pr.st = 0;
+  return nw.lo < old.lo ? `Neuer Block: schwerer, ${nf(pr.w)} kg × ${nw.lo}–${nw.hi}` : `Neuer Block: mehr Wiederholungen, ${nf(pr.w)} kg × ${nw.lo}–${nw.hi}`;
+}
+/* Sätze pro Woche: Po (gewichtet) und Oberkörper/Rumpf */
+function weekSets(d) {
+  let g = 0, up = 0;
+  for (const w of weekWos(d)) for (const [id, sets] of Object.entries(w.ex || {})) { const e = findEx(id); if (!e) continue; g += (e.g || 0) * sets.length; if (e.up) up += sets.length; }
+  return { g: Math.round(g * 2) / 2, up };
+}
+
 /* ---------- Training: Ziele & Progression ---------- */
 const sessEx = k => S.sess[k];
 const findEx = id => FIT.ROTATION.flatMap(k => sessEx(k)).find(e => e.id === id);
 const leiste = d => { const c = chk(d); return !!(c && (c.body || []).includes('leiste')); };
-function targetFor(e, d, soft) {
-  const pr = S.prog[e.id] || { w: e.w, t: e.lo };
+function targetFor(e0, d, soft) {
+  const e = effEx(e0, d), pr = S.prog[e.id] || { w: e.w, t: e.lo };
   let w = pr.w, s = e.s; const notes = [];
-  if (soft) { s = Math.max(2, s - 1); notes.push('Leichte Variante: ein Satz weniger, Gewicht halten.'); }
+  if (soft) { s = s > 2 ? s - 1 : s; notes.push('Leichte Variante: ein Satz weniger, Gewicht halten.'); }
   else if (S.reduceNext && e.kind === 'w') { w = roundTo(w * .9, e.inc || 1); notes.push('Nach der Pause: 90 % Gewicht.'); }
   if (leiste(d) && e.lg) notes.push(e.lg);
   if (!pr.n && e.kind === 'w') notes.push('Erstes Mal: Nimm ein Gewicht, bei dem noch 2–3 Wiederholungen gehen würden. Die App übernimmt es.');
-  return { n: e.n, kind: e.kind, s, lo: e.lo, hi: e.hi, w, t: pr.t, note: notes.join(' ') };
+  return { n: e.n, kind: e.kind, s, lo: e.lo, hi: e.hi, w, t: clamp(pr.t || e.lo, e.lo, e.hi), note: notes.join(' ') };
 }
 function lastPerf(id) { for (let i = S.wo.length - 1; i >= 0; i--) { const w = S.wo[i]; if (w.ex && w.ex[id]) return { d: w.date, sets: w.ex[id] }; } return null; }
 const e1rm = (w, r) => w * (1 + r / 30);
@@ -622,6 +660,8 @@ function renderHeute() {
   if (pe && pe.t === 'pruef') bn += `<div class="banner"><b>📚 ${esc(pe.n)}:</b> ${gymGoal(d)} Studio-Einheiten pro Woche reichen völlig. Kurze Atempausen und Meal Prep helfen jetzt am meisten. Lernen ist auch Arbeit.</div>`;
   if (!pe) { const nx = S.set.periods.filter(x => x.from > d && dayNum(x.from) - dayNum(d) <= 7)[0]; if (nx) bn += `<div class="banner"><b>Bald:</b> ${esc(nx.n)} ab ${dShort(nx.from)}. ${nx.t === 'pruef' ? 'Plane jetzt schon Meal Prep für die erste Woche.' : 'Die App pausiert dann den Plan.'}</div>`; }
   if (isAutumn(d) && wd(d) === 0) bn += `<div class="banner"><b>🍂 Herbstzeit:</b> Genug schlafen, viel trinken, Eiweiß und Gemüse helfen deinem Immunsystem. Fühlst du dich angeschlagen, schalte im Profil die Krank-Pause ein. Dann zählt nichts gegen dich.</div>`;
+  if (S.newPlan) bn += `<div class="banner"><b>🍑 Neu: dein Sommer-Programm.</b> Po im Fokus, Oberkörper und Rumpf jede Woche dabei, in 4 Blöcken bis zum Sommer. <div class="two" style="margin-top:8px"><button class="btn sm" data-go="training">Ansehen</button><button class="btn ghost sm" data-newplanok>Okay</button></div></div>`;
+  { const b = blockOf(d), bs = addD(S.set.start, (b.from - 1) * 7); if (b.n > 1 && b.n <= 4 && dayNum(d) - dayNum(bs) < 7 && !S.rev['blk' + b.n]) bn += `<div class="banner"><b>Neuer Block ${b.n}: ${esc(b.t)}.</b> ${esc(b.d)} <button class="btn ghost sm" data-revok="blk${b.n}" style="margin-top:8px">Los geht's</button></div>`; }
   if (S.reduceNext) bn += `<div class="banner">Willkommen zurück 💛 Die nächste Einheit startet mit 90 % der Gewichte.</div>`;
   if (lowDays(d) >= 4) bn += `<div class="banner"><b>Die letzten Tage waren schwer.</b> Sei sanft mit dir. Die App fordert gerade nichts von dir.${HELP}</div>`;
   const bk = S.bk ? dayNum(d) - dayNum(ymd(new Date(S.bk))) : 99;
@@ -1040,8 +1080,29 @@ function patternHint(pt) {
 }
 
 /* ---------- Training-Ansicht ---------- */
+function renderSummer() {
+  const d = today(), b = blockOf(d), w = Math.max(1, weekNo(d)), sd = summerDate(), left = dayNum(sd) - dayNum(d), ws = weekSets(d);
+  const tot = FIT.SUMMER.blocks.filter(x => x.n <= 4), lastW = tot[tot.length - 1].to;
+  const ht = S.wo.filter(x => x.ex && x.ex.hipthrust).map(x => bestE1(x.ex.hipthrust)), htGain = ht.length > 1 ? Math.round((ht[ht.length - 1] / ht[0] - 1) * 100) : null;
+  const mk = Object.keys(S.meas).sort().filter(k => S.meas[k].po), po0 = mk.length ? S.meas[mk[0]].po : null, po1 = mk.length ? S.meas[mk[mk.length - 1]].po : null;
+  const bar = (v, [lo, hi], cls) => `<div class="bar ${cls}" style="margin-top:6px"><i style="width:${clamp(v / hi, 0, 1) * 100}%"></i><span class="mk" style="left:${lo / hi / 1.0 * 100}%"></span></div>`;
+  const lastPh = S.photos.length ? S.photos[S.photos.length - 1].d : null, phDue = !lastPh || dayNum(d) - dayNum(lastPh) >= 28;
+  return `<div class="row sb"><h2>🍑 Sommer-Projekt</h2><span class="pill acc">${left > 0 ? 'noch ' + Math.ceil(left / 7) + ' Wochen' : 'Sommer! ☀️'}</span></div>
+  <p class="mute">Ziel: ein knackiger Po bis zum ${dShort(sd)}${sd.slice(0, 4)}, ohne den Rest zu vergessen. Woche ${w}${b.n <= 4 ? ` von ${lastW}` : ''}.</p>
+  <div class="fc" style="margin-top:8px">${FIT.SUMMER.blocks.filter(x => x.n <= 4).map(x => `<div style="border-color:${x.n === b.n ? 'var(--acc-s)' : 'var(--line)'};${x.n === b.n ? '' : 'opacity:.6'}"><b>${x.n}. ${esc(x.t)}</b>W${x.from}–${x.to}</div>`).join('')}</div>
+  <div class="banner" style="margin:10px 0"><b>Block ${b.n}: ${esc(b.t)}.</b> ${esc(b.d)}</div>
+  <div class="tiles" style="margin-top:6px"><div class="tile"><span>Po-Sätze diese Woche</span><b>${nf(ws.g)} <small>Ziel ${b.g[0]}–${b.g[1]}</small></b>${bar(ws.g, b.g, '')}</div>
+  <div class="tile"><span>Oberkörper & Rumpf</span><b>${ws.up} <small>Ziel ${b.up[0]}–${b.up[1]}</small></b>${bar(ws.up, b.up, 'lav')}</div>
+  <div class="tile"><span>Hip Thrust</span><b>${htGain != null ? (htGain >= 0 ? '+' : '') + htGain + ' %' : '–'}</b><small class="tiny">Kraft seit Start</small></div></div>
+  <p class="tiny" style="margin-top:8px">${po1 ? `Po-Umfang: ${nf(po0)} → ${nf(po1)} cm. ` : ''}Ein knackiger Po zeigt sich zuerst in Kraft, Form und Fotos, nicht auf der Waage. ${phDue ? '📸 Zeit für ein Fortschrittsfoto (seitlich und hinten) unter „Verlauf“.' : ''}</p>
+  <details style="margin-top:6px"><summary class="tiny" style="cursor:pointer;padding:6px 0">So funktioniert das Programm</summary>
+  <p style="font-size:14px;margin:6px 0 0">Jede Woche: <b>Po-Kraft</b> (Hip Thrust schwer), <b>Oberkörper & Haltung</b> (Rücken, Schultern, Arme, Rumpf plus Po-Pump) und <b>Po-Volumen & Beine</b>. Der Po bekommt so 2–3 Reize pro Woche aus allen Richtungen: Strecken (Hip Thrust, Rückenstrecker), Beugen (Kniebeuge, Step-ups) und Abspreizen (Abduktoren, Kickbacks).</p>
+  <p style="font-size:14px;margin:6px 0 0">Die Blöcke steigern das Volumen bis zum Frühjahr und nehmen vor dem Sommer etwas raus. Beim Blockwechsel passt die App Gewichte und Wiederholungen automatisch an. Eiweiß (${S.set.protein} g) und Schlaf sind genauso wichtig wie das Training.</p>
+  <p style="font-size:14px;margin:6px 0 0">In Prüfungsphasen reichen 2 Einheiten, an sensiblen Tagen die leichte Variante. Das kostet keinen Fortschritt.</p></details>`;
+}
 let editMode = false;
 function renderTraining() {
+  safe(() => { $('#summerCard').innerHTML = renderSummer(); }, '#summerCard');
   const d = today(), p = planFor(d), ng = nextGym(), ss = FIT.SESSIONS[ng], md = mode(d);
   $('#trHero').innerHTML = `<div class="nextlbl">${p.kind === 'gym' && !woOn(d).some(w => w.type === 'gym') ? 'Heute dran' : 'Nächste Studio-Einheit'}</div>
    <h2 style="font-size:24px;margin-top:2px">${ss.ico} ${ss.name}</h2><p class="mute">${ss.sub} · Intensität heute: <b>${MODE_TXT[md.m]}</b>${md.why ? ' (' + esc(md.why) + ')' : ''}</p>
@@ -1051,8 +1112,8 @@ function renderTraining() {
   $('#editEx').textContent = editMode ? 'Fertig' : 'Bearbeiten';
   $('#sessList').innerHTML = `<p class="tiny">Übung antippen für Animation und Anleitung. Aufwärmen: kein Rad, lieber Crosstrainer oder Laufband.</p>` + FIT.ROTATION.map(k => {
     const s = FIT.SESSIONS[k];
-    return `<details class="sess" ${editMode ? 'open' : ''}><summary><span class="dot" style="background:${s.color}"></span><div style="flex:1"><b>${s.ico} ${s.name}</b><div class="tiny">${s.sub}</div></div><span class="tiny">${sessEx(k).length} Übungen</span>${sessEx(k).some(e => plateau(e.id)) ? ' <span class="pill warn">Plateau</span>' : ''}</summary>
-    <ol>${sessEx(k).map(e => { const t = targetFor(e, d, false); return `<li>${editMode ? esc(t.n) : `<a href="#" data-techsheet="${k}|${e.id}" style="color:inherit">${esc(t.n)}</a>`} <span class="tiny">· ${t.s}×${t.t}${t.kind === 't' ? ' Sek.' : ''}${t.w ? ' · ' + nf(t.w) + ' kg' : ''}</span>${plateau(e.id) ? ' <span class="pill warn">Plateau</span>' : ''}${editMode ? ` <button class="btn ghost sm" data-editex="${k}|${e.id}" style="min-height:32px;padding:0 10px;margin-left:4px">✎</button>` : ''}</li>`; }).join('')}</ol>
+    return `<details class="sess" ${editMode ? 'open' : ''}><summary><span class="dot" style="background:${s.color}"></span><div style="flex:1"><b>${s.ico} ${s.name}</b><div class="tiny">${s.sub}</div></div><span class="tiny">${activeEx(k, d).length} Übungen</span>${sessEx(k).some(e => plateau(e.id)) ? ' <span class="pill warn">Plateau</span>' : ''}</summary>
+    <ol>${sessEx(k).map(e => { const t = targetFor(e, d, false), act = exActive(e, d); if (!act && !editMode) return `<li style="opacity:.5">${esc(e.n)} <span class="tiny">· ab Block ${e.blocks[0]}</span></li>`; return `<li>${editMode ? esc(t.n) : `<a href="#" data-techsheet="${k}|${e.id}" style="color:inherit">${esc(t.n)}</a>`} <span class="tiny">· ${t.s}×${t.t}${t.kind === 't' ? ' Sek.' : ''}${t.w ? ' · ' + nf(t.w) + ' kg' : ''}</span>${plateau(e.id) ? ' <span class="pill warn">Plateau</span>' : ''}${editMode ? ` <button class="btn ghost sm" data-editex="${k}|${e.id}" style="min-height:32px;padding:0 10px;margin-left:4px">✎</button>` : ''}</li>`; }).join('')}</ol>
     ${editMode ? `<div style="padding:0 14px 14px"><button class="btn ghost sm" data-addex="${k}">+ Übung hinzufügen</button></div>` : ''}</details>`;
   }).join('');
   $('#calmCard').innerHTML = `<h2>Ruhige Einheiten</h2><p class="mute">Geführt mit Timer. Perfekt für sensible Tage, Prüfungszeit oder wenn der Rücken zieht.</p>` +
@@ -1077,15 +1138,16 @@ let wakeLock = null;
 async function keepAwake() { try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { } }
 function startSession(k, soft) {
   if (S.cur && !confirm('Es läuft noch ein Training. Verwerfen und neu starten?')) return;
-  const d = today();
-  const ex = sessEx(k).map(e => {
+  const d = today(), bmsg = [];
+  const ex = activeEx(k, d).map(e => {
+    const bm = syncBlock(e, d); if (bm) bmsg.push(e.n.replace(/ \(.*\)$/, '') + ': ' + bm);
     const t = targetFor(e, d, soft), lp = lastPerf(e.id);
     return { id: e.id, n: t.n, kind: t.kind, lo: t.lo, hi: t.hi, tip: e.tip || '', note: t.note, rest: e.rest || 75,
       last: lp ? lp.sets.map(s => (s.w ? nf(s.w) + '×' : '') + s.r).join(', ') + ' (' + dShort(lp.d) + ')' : '',
       sets: Array.from({ length: t.s }, () => ({ w: t.w, r: t.t, ok: 0 })) };
   });
   S.cur = { s: k, name: FIT.SESSIONS[k].name + (soft ? ' (leicht)' : ''), soft: soft ? 1 : 0, reduced: !!S.reduceNext && !soft, date: d, start: Date.now(), ex, warm: FIT.SESSIONS[k].warm.map(() => 0), stretch: FIT.SESSIONS[k].stretch.map(() => 0) };
-  save(); openPlayer();
+  save(); openPlayer(); if (bmsg.length) toast(bmsg[0]);
 }
 function openPlayer() { if (!S.cur) return; $('#player').classList.remove('hide'); document.body.style.overflow = 'hidden'; keepAwake(); renderPlayer(); renderPill(); }
 function closePlayer() { clearInterval(plT); setTimeout(renderPill, 0); $('#player').classList.add('hide'); $('#player').innerHTML = ''; document.body.style.overflow = ''; stopRest(); clearInterval(calmT); try { wakeLock && wakeLock.release(); } catch (e) { } wakeLock = null; }
@@ -1183,7 +1245,7 @@ function finishSession() {
     const prevBest = Math.max(0, ...S.wo.filter(x => x.ex && x.ex[e.id]).map(x => bestE1(x.ex[e.id])));
     if (prevBest && bestE1(sets) > prevBest + .01) prs++;
     w.ex[e.id] = sets;
-    const def = findEx(e.id); if (def) { const m = progress(def, sets, !!c.soft, !!c.reduced); if (m) msgs.push(m); }
+    const def = findEx(e.id); if (def) { const m = progress(effEx(def, c.date), sets, !!c.soft, !!c.reduced); if (m) msgs.push(m); }
   }
   w.prs = prs; if (prs) S.ms.pr = S.ms.pr || c.date;
   S.wo.push(w); S.reduceNext = false;
@@ -1504,6 +1566,7 @@ function renderProfil() {
   <div class="two"><div class="fld"><label for="sKR">Grundbedarf (kcal)</label><input id="sKR" type="text" inputmode="numeric" value="${S.set.kcalRest}"></div><div class="fld"><label for="sWD">Wiegetag</label><select id="sWD">${WDL.map((w, i) => `<option value="${i}">${w}</option>`).join('')}</select></div></div>
   <h3>Genuss-Anteil</h3><div class="seg" id="sGen">${[.1, .15, .2].map(g => `<button aria-pressed="${Math.abs(S.set.genuss - g) < .001}" data-v="${g}">${Math.round(g * 100)} %</button>`).join('')}</div>
   <label class="swrow" for="sKcal"><span>Kalorien anzeigen<br><span class="tiny" style="font-weight:600">Aus: nur Eiweiß im Blick</span></span><input type="checkbox" class="sw" role="switch" id="sKcal" ${S.set.showKcal ? 'checked' : ''}></label>
+  <div class="fld"><label for="sSum">Sommer-Ziel (Datum)</label><input id="sSum" type="date" value="${summerDate()}"></div>
   <div class="two"><div class="fld"><label for="sCL">Zykluslänge (Tage)</label><input id="sCL" type="text" inputmode="numeric" value="${S.set.cycLen}"></div><div class="fld"><label for="sStart">Planstart</label><input id="sStart" type="date" value="${S.set.start}"></div></div>
   <button class="btn" id="sSave" style="margin-top:12px">Speichern</button>
   <button class="btn ghost" id="sIntro" style="margin-top:10px">Einführung noch einmal zeigen</button>`;
@@ -1519,6 +1582,7 @@ function renderProfil() {
     { const w = num($('#sWater').value); if (w >= 1 && w <= 5) S.set.water = Math.round(w * 1000); }
     S.set.weighDay = +$('#sWD').value; S.set.showKcal = $('#sKcal').checked; S.set.cycLen = Math.round(n('#sCL', 21, 40, S.set.cycLen));
     if (/^\d{4}-\d{2}-\d{2}$/.test($('#sStart').value)) S.set.start = monday($('#sStart').value);
+    if (/^\d{4}-\d{2}-\d{2}$/.test($('#sSum').value)) S.set.summer = $('#sSum').value;
     save(); renderAll(); toast('Gespeichert');
   };
   $('#sIntro').onclick = () => { location.hash = '#heute'; onboarding(0); };
@@ -1557,7 +1621,7 @@ function renderProfil() {
   <p><b>Darm-Plus & Baukasten:</b> Ballaststoffe, Bunt (3 Sorten) und Fermentiert erkennt die App aus deinen Einträgen und Rezept-Zutaten. Der Baukasten hat über 500 Zutaten, alle laktosefrei (gereifter Hartkäse wie Parmesan ist praktisch laktosefrei) und ohne Zitrus.</p>
   <p><b>Eiweiß:</b> ${S.set.protein} g ≈ 1,6 g pro kg Körpergewicht. Der wichtigste Hebel für Muskeln.</p>
   <p><b>Genuss:</b> ${Math.round(S.set.genuss * 100)} % der Wochenkalorien. Kein Verbot, keine Warnung.</p>
-  <p><b>Training:</b> 3 Einheiten im Wechsel (Po & Beine, Rücken & Haltung, Ganzkörper & Po). Schaffst du in allen Sätzen das obere Ende, steigt das Gewicht. Steht eine Übung 3 Einheiten, gibt es einen Plateau-Hinweis. Keine Adduktoren-Maschine, keine weiten Ausfallschritte, kein Springen, um die Leiste zu schonen. Beim Drücken ausatmen.</p>
+  <p><b>Training (Sommer-Programm):</b> 3 Einheiten im Wechsel: Po-Kraft, Oberkörper & Haltung (mit Po-Pump), Po-Volumen & Beine. 4 Blöcke bis zum Sommer-Ziel: Fundament (W1–6), Kraft (W7–14), Formen (W15–23), Feinschliff (W24–28), danach Halten. Ziel pro Woche ca. 14–24 Po-Sätze und 10–18 Sätze Oberkörper/Rumpf. Schaffst du in allen Sätzen das obere Ende, steigt das Gewicht. Beim Blockwechsel passt die App Gewichte an. Steht eine Übung 3 Einheiten, gibt es einen Plateau-Hinweis. Keine Adduktoren-Maschine, kein breiter Stand, keine weiten Ausfallschritte, kein Springen, um die Leiste zu schonen. Beim Drücken ausatmen.</p>
   <p><b>Intensität automatisch:</b> Aufbauphase und Energie-Hoch: Rekorde erlaubt. Zweite Hälfte: Gewichte halten. Sensible und ruhige Tage, wenig Energie oder Prüfungszeit: leichte Variante (ein Satz weniger, keine Steigerung) oder eine ruhige Einheit.</p>
   <p><b>Zyklus mit Hormonspirale:</b> Ohne Blutung lässt sich der Zyklus nicht sicher bestimmen. Die App kombiniert markierte Neustarts, Schmierblutungen, Temperatur (3 Tage über den 6 davor), klaren Schleim, Mittelschmerz und deine sensiblen Tage aus den Check-ins. Die Länge lernt sie aus deinen Markierungen, die sensiblen Tage aus den Tagen vor einem Neustart. Wie sicher die Schätzung ist, zeigen die drei Punkte. Keine Verhütungs-App, keine Diagnose. Bei Beschwerden: Frauenärztin.</p>
   <p><b>Schlaf & Schritte:</b> Eine Web-App kann Apple Health nicht auslesen. Darum trägst du beides kurz im Check-in ein.</p>
@@ -1581,7 +1645,7 @@ async function backupSave() {
 async function restore(txt) {
   let o; try { o = JSON.parse(txt); if (!o || o.app !== 'fitness-sarah' || !o.S || typeof o.S !== 'object') throw 0; } catch (e) { return toast('Das ist keine gültige Sicherung'); }
   if (!confirm('Sicherung laden? Der aktuelle Stand auf diesem Gerät wird ersetzt.')) return;
-  load(o.S);
+  load(o.S); migratePlan();
   if (o.photos) for (const [k, v] of Object.entries(o.photos)) { try { await IDB.put(k, v); } catch (e) { } }
   save(); applyTheme(); renderAll(); toast('Sicherung geladen');
 }
@@ -1628,7 +1692,7 @@ function toast(t, undo) {
 const ONB = [
   ['💛', 'Hallo Sarah!', 'Diese App ist nur für dich gebaut: straffer werden, gesünder essen ohne Diät, ein starker Rücken und eine Routine, die bleibt. Ohne Zeitdruck, ohne rote Warnungen, ohne Serien, die reißen.'],
   ['☀️', 'Jeden Morgen ein kurzer Check-in', 'Schlaf, Energie, Stimmung, Körper. Daraus passt die App deinen Tag an: an starken Tagen ein starkes Training, an sensiblen Tagen die leichte Variante oder Yoga.'],
-  ['🏋️‍♀️', 'Studio mit Plan', 'Drei Einheiten im Wechsel mit Fokus auf Po, Beine, Rücken und Haltung. Mit Animation, Anleitung, Pausentimer und automatischer Steigerung. Die Leiste wird geschont.'],
+  ['🍑', 'Dein Sommer-Programm', 'Drei Einheiten im Wechsel: Po-Kraft, Oberkörper & Haltung, Po-Volumen & Beine. In 4 Blöcken bis zum Sommer. Mit Animation, Anleitung, Pausentimer und automatischer Steigerung. Die Leiste wird geschont.'],
   ['🥡', 'Essen, das in deinen Alltag passt', 'Sonntag warm vorkochen für Di/Mi, Mittwoch kalt und Overnight Oats für Do/Fr. Laktosefrei, ohne Zitrus, mit Einkaufsliste. Mahlzeiten einfach antippen.'],
   ['🌸', 'Zyklus, Gefühle & Ruhe', 'Unter „Balance“: dein geschätzter Zyklus trotz Spirale, Tipps für Training, Essen und Miteinander, dein Gefühle-Tagebuch, Atemübungen und kleine Alltagsübungen.']
 ];
@@ -1671,7 +1735,7 @@ function renderAll() {
 }
 window.addEventListener('hashchange', go);
 $('#menuBtn').onclick = () => { location.hash = route === 'profil' ? '#heute' : '#profil'; };
-const SEL = ['start', 'resume', 'skip', 'other', 'go', 'dayclose', 'dayopen', 'water', 'techsheet', 'gapadd', 'planpick', 'planweek', 'shop', 'prepdone', 'revok', 'editex', 'addex', 'delwo', 'food', 'fedit', 'cat', 'reccat', 'quickfood', 'exsel', 'delwt', 'delfest', 'delper', 'delph', 'jump', 'rest', 'checkin', 'journal', 'breath', 'relax', 'calm', 'alltag', 'actx', 'cycnow', 'cycset', 'meas', 'col', 'wave', 'calday', 'calnav', 'cycfirst', 'cycstart', 'cycno', 'cycshare'].map(k => `[data-${k}]`).join(',');
+const SEL = ['start', 'resume', 'skip', 'other', 'go', 'dayclose', 'dayopen', 'water', 'techsheet', 'gapadd', 'planpick', 'planweek', 'shop', 'prepdone', 'revok', 'editex', 'addex', 'delwo', 'food', 'fedit', 'cat', 'reccat', 'quickfood', 'exsel', 'delwt', 'delfest', 'delper', 'delph', 'jump', 'rest', 'checkin', 'journal', 'breath', 'relax', 'calm', 'alltag', 'actx', 'cycnow', 'cycset', 'meas', 'col', 'wave', 'calday', 'calnav', 'cycfirst', 'cycstart', 'cycno', 'cycshare', 'newplanok'].map(k => `[data-${k}]`).join(',');
 document.addEventListener('click', e => {
   if (e.target.closest('#player')) return;
   const t = e.target.closest(SEL); if (!t) return;
@@ -1700,6 +1764,7 @@ document.addEventListener('click', e => {
   if (ds.cycstart) { setCycStart(ds.cycstart); renderAll(); return toast('Neuer Zyklus ab ' + dShort(ds.cycstart) + ' 🌸'); }
   if (ds.cycno != null) { dayRec(d).cycno = 1; save(); return renderAll(); }
   if (ds.cycshare != null) return cycShare(d);
+  if (ds.newplanok != null) { delete S.newPlan; save(); return renderAll(); }
   if (ds.col) { const [k, c] = ds.col.split('|'); S.set[k] = c; applyTheme(); save(); return renderAll(); }
   if (ds.water) { const was = S.water[d] || 0, g = waterGoal(d); S.water[d] = Math.max(0, was + +ds.water); save(); renderAll(); if (was < g && S.water[d] >= g) { toast('💧 Wasserziel erreicht'); checkMs(); } return; }
   if (ds.dayclose != null) { const x = ds.d || d, ev = dayEval(x); dayRec(x).closed = 1; save(); renderAll(); toast(ev.ok ? 'Rund um dein Ziel 💛' : 'Tag abgeschlossen'); return; }
@@ -1765,5 +1830,5 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 }
 setInterval(() => { if (today() !== lastDay) { const was = lastDay; lastDay = today(); if (fDate === was) { fDate = today(); fToday = true; } renderAll(); } }, 60000);
 window.__fitBooted = true;
-window.__fit = { get S() { return S; }, planFor, mode, cycInfo, cycStats, cycSuggest, cycForecast, ovIn, weekFood, dayEval, shopList, renderAll, phaseOf, kcalInfo, waterGoal };
+window.__fit = { get S() { return S; }, findEx, blockOf, effEx, activeEx, weekSets, planFor, mode, cycInfo, cycStats, cycSuggest, cycForecast, ovIn, weekFood, dayEval, shopList, renderAll, phaseOf, kcalInfo, waterGoal };
 })();

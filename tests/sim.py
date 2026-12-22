@@ -88,7 +88,16 @@ async def do_gym(pg, stuck='abduct', soft=None):
         lp = [e for e in cur['ex'] if e['id'] in ('legpress', 'goblet', 'stepup')]
         if lp: ok(f"Leisten-Hinweis bei {lp[0]['id']}", 'Leiste' in lp[0]['note'], lp[0]['note'])
     if cur.get('reduced'): REDUCED.append(await S(pg, 'JSON.parse(JSON.stringify(S.prog))'))
-    if is_soft: ok('Leichte Variante: ein Satz weniger', all(len(e['sets']) == 2 for e in cur['ex']), [len(e['sets']) for e in cur['ex']])
+    if is_soft:
+        exp = await S(pg, "S.cur.ex.map(x=>{const s=F.effEx(F.findEx(x.id),S.cur.date).s;return s>2?s-1:s})")
+        ok('Leichte Variante: ein Satz weniger', [len(e['sets']) for e in cur['ex']] == exp, ([len(e['sets']) for e in cur['ex']], exp))
+    blk = await S(pg, 'F.blockOf(S.cur.date).n')
+    ids = [e['id'] for e in cur['ex']]
+    if blk == 1: ok('Block 1: ohne Arm-Supersatz und B-Stance', 'curl' not in ids and 'bstance' not in ids, ids)
+    if blk >= 2 and cur['s'] == 'b': ok('Ab Block 2: Bizeps & Trizeps dabei', 'curl' in ids and 'pushdown' in ids, ids)
+    if blk == 2 and cur['s'] == 'a':
+        ht = [e for e in cur['ex'] if e['id'] == 'hipthrust'][0]
+        ok('Block 2: Hip Thrust 4 Sätze à 6–10', len(ht['sets']) in (4, 3) and ht['lo'] == 6 and ht['hi'] == 10, (len(ht['sets']), ht['lo'], ht['hi']))
     for i, e in enumerate(cur['ex']):
         if await pg.locator(f'[data-sr="{i}|0"]').count() == 0:
             await pg.click(f'#player [data-fx="{i}"]')
@@ -347,6 +356,23 @@ async def main():
         await pg.locator('#breathCard [data-breath="seufzer"]').click(); await pg.click('#brGo'); await pg.wait_for_timeout(700)
         ok('Atemübung zeigt Phase', 'atmen' in (await pg.inner_text('#brL')).lower())
         await close_sheet(pg)
+        # ---- Sommer-Programm ----
+        st = await S(pg, 'S')
+        ok('Blockwechsel: Hip Thrust kennt Block 2', st['prog']['hipthrust'].get('blk') == 2, st['prog']['hipthrust'])
+        await pg.goto(URL + '#training'); await pg.wait_for_timeout(80)
+        tx = await pg.inner_text('#summerCard')
+        ok('Sommer-Karte: Block, Po-Sätze, Oberkörper', ('Block ' + str(await S(pg, 'F.blockOf(new Date().toISOString().slice(0,10)).n'))) in tx and 'Po-Sätze diese Woche' in tx and 'Oberkörper' in tx, tx[:200])
+        ws = await S(pg, f"F.weekSets('{(START + dt.timedelta(days=11*7+3)).isoformat()}')")
+        ok('Po-Sätze pro Woche (normale Woche, Block 2): mehr Po als vorher, Oberkörper dabei', 12 <= ws['g'] <= 28 and ws['up'] >= 10, ws)
+        # Umstellung eines alten Plans: Fortschritt und eigene Übungen bleiben
+        await pg.evaluate("(()=>{const S=JSON.parse(localStorage.getItem('sarah-v1'));delete S.planV;delete S.newPlan;S.sess.b=[{id:'hyper',n:'Rückenstrecker',s:3,lo:10,hi:15,w:0,inc:0,kind:'bw'},{id:'xmine',n:'Meine Übung',s:2,lo:8,hi:12,w:4,inc:1,kind:'w'}];S.prog.xmine={w:4,t:8,st:0,n:1};localStorage.setItem('sarah-v1',JSON.stringify(S))})()")
+        hw = await S(pg, 'S.prog.hipthrust.w')
+        await pg.goto(URL + '#heute'); await pg.reload(); await pg.wait_for_timeout(150)
+        mig = await S(pg, "({b:S.sess.b.map(e=>e.id),v:S.planV,hw:S.prog.hipthrust.w,np:S.newPlan})")
+        ok('Umstellung: neuer Plan, eigene Übung bleibt, Fortschritt bleibt', mig['v'] == 2 and 'kickback' in mig['b'] and 'xmine' in mig['b'] and 'hyper' not in mig['b'] and mig['hw'] == hw and mig['np'] == 1, mig)
+        ok('Hinweis „Neu: dein Sommer-Programm“', 'Sommer-Programm' in await pg.inner_text('#hBanners'))
+        await pg.click('[data-newplanok]')
+        ok('Hinweis verschwindet', 'Sommer-Programm' not in await pg.inner_text('#hBanners'))
         # ---- Neu aus swoobii/fitness (19.12.) ----
         nd = last + dt.timedelta(days=3)
         while (await S(pg, f"F.planFor('{nd.isoformat()}').kind")) != 'gym': nd += dt.timedelta(days=1)

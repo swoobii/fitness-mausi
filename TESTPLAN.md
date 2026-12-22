@@ -63,6 +63,22 @@ Besondere Ereignisse: Woche 5 krank (Di–So), Urlaub 25.–31.1., Prüfungsphas
 - Pausentimer und Atemübung: Ton/Vibration (iOS spielt Töne nur bei aktivem Bildschirm)
 - Foto aus Kamera/Mediathek, Sicherung über das Teilen-Menü (iCloud Drive)
 
+## Sommer-Programm (22.12.2026, Version 2026-12-22.2)
+
+Neuer Trainingsplan „Knackarsch bis zum Sommer“ mit 4 Blöcken (Fundament W1–6, Kraft W7–14, Formen W15–23, Feinschliff W24–28, danach Halten). Neue Prüfungen in `tests/sim.py`:
+
+| Prüfung | Erwartung |
+|---|---|
+| Leichte Variante | je Übung ein Satz weniger als im aktuellen Block (Übungen mit 1–2 Sätzen bleiben) |
+| Block 1 | ohne Arm-Supersatz und B-Stance |
+| Ab Block 2 | Bizeps & Trizeps in „Oberkörper & Haltung“; Hip Thrust 4 × 6–10 |
+| Blockwechsel | Hip Thrust kennt Block 2, Gewicht und Bereich angepasst |
+| Sommer-Karte | aktueller Block, Po-Sätze und Oberkörper-Sätze der Woche |
+| Normale Woche in Block 2 | 12–28 Po-Sätze (gewichtet), mindestens 10 Sätze Oberkörper/Rumpf |
+| Umstellung eines gespeicherten alten Plans | neue Einheiten, eigene Übungen und Fortschritt bleiben, Hinweis „Neu: dein Sommer-Programm“, verschwindet nach „Okay“ |
+
+Gesamtsimulation (14 Wochen): **372 bestanden, 0 fehlgeschlagen, 0 JavaScript-Fehler.** Zyklus-Test: **31 bestanden, 0 fehlgeschlagen.**
+
 ## Zyklus 2.0 (22.12.2026, Version 2026-12-22.1)
 
 Eigener Test `tests/zyklus.py` mit erzeugten Zyklen (ca. 1 Minute):
